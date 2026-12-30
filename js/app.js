@@ -1,8 +1,8 @@
 // Ablauf: Zustand der Oberfläche, Rückgängig, Speichern, Ereignisse.
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const euro = v => v.toLocaleString('de-AT', { style: 'currency', currency: 'EUR' }), zahl = v => String(Math.round(v * 100) / 100).replace('.', ',');
 const el = id => document.getElementById(id);
-const TABS = [['haus', 'Haus', seiteHaus], ['geraete', 'Geräte', seiteGeraete], ['gruppenadressen', 'Gruppenadressen', seiteGa], ['schrank', 'Zählerschrank', seiteSchrank], ['simulation', 'Simulation', seiteSim], ['bauteilsuche', 'Bauteilsuche', seiteSuche], ['material', 'Material und Preise', seiteMaterial], ['ets', 'Prüfen und ETS', seiteEts]];
+const TABS = [['haus', 'Haus', seiteHaus], ['geraete', 'Geräte', seiteGeraete], ['gruppenadressen', 'Gruppenadressen', seiteGa, 'knx'], ['programm', 'Programmieren', seiteProg, 'lox'], ['schrank', 'Zählerschrank', seiteSchrank], ['simulation', 'Simulation', seiteSim], ['pv', 'PV', seitePv], ['bauteilsuche', 'Bauteilsuche', seiteSuche], ['material', 'Material und Preise', seiteMaterial], ['ets', 'Prüfen und ETS', seiteEts]];
+const tabs = () => TABS.filter(t => !t[3] || t[3] === P.sys);
 const U = { tab: 'haus', floor: 'f0', sel: '' };
 let zurueck = [], vor = [], klickSperre = false, dateiArt = 'projekt';
 
@@ -11,9 +11,10 @@ function zeichne() {
   ladeFronten();
   const fok = document.activeElement?.id, seite = document.querySelector('.seite'), oben = seite?.scrollTop || 0, sx = document.querySelector('.schrankwrap')?.scrollLeft || 0;
   simAbgleich(); const fehler = pruefe().filter(x => x.s === 'f').length;
-  el('reiter').innerHTML = TABS.map(([k, n]) => `<a href="#${k}" ${k === U.tab ? 'aria-current="page"' : ''}>${n}${k === 'ets' && fehler ? `<b>${fehler}</b>` : ''}</a>`).join('');
+  document.querySelectorAll('#sys button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === P.sys)); el('reiter').innerHTML = tabs().map(([k, n]) => `<a href="#${k}" ${k === U.tab ? 'aria-current="page"' : ''}>${k === 'ets' && istLox() ? 'Prüfen' : n}${k === 'ets' && fehler ? `<b>${fehler}</b>` : ''}</a>`).join('');
   if (document.activeElement !== el('pname')) el('pname').value = P.name; el('land').value = P.land; el('undo').disabled = !zurueck.length; el('redo').disabled = !vor.length;
-  el('main').innerHTML = TABS.find(t => t[0] === U.tab)[2](); if (U.tab === 'simulation') { simNr = -1; simAnzeige(); if (U.pop) popZiel() ? popAuf_() : popZu(); } else popZu();
+  if (!tabs().some(t => t[0] === U.tab)) U.tab = istLox() ? 'programm' : 'gruppenadressen'; if (U.tab !== 'programm') U.live = false;
+  const pw = document.querySelector('.progwrap')?.scrollLeft; el('main').innerHTML = TABS.find(t => t[0] === U.tab)[2](); if (pw) { const q = document.querySelector('.progwrap'); if (q) q.scrollLeft = pw; } if (U.live) progLiveBild(); if (U.tab === 'simulation') { simNr = -1; simAnzeige(); if (U.pop) popZiel() ? popAuf_() : popZu(); } else popZu();
   if (fok && el(fok) && fok !== 'main') el(fok).focus({ preventScroll: true });
   const s2 = document.querySelector('.seite'); if (s2) s2.scrollTop = oben; const sw = document.querySelector('.schrankwrap'); if (sw) sw.scrollLeft = sx;
 }
@@ -66,12 +67,18 @@ const AKT = {
   sel: d => { U.sel = d.id; zeichne(); }, geh: d => gehe(d.tab, d.id || ''),
   floor: d => { U.floor = d.id; U.sel = ''; zeichne(); }, floorNeu: () => tu(() => { const f = { id: nid('f'), name: P.floors.length === 1 ? 'Obergeschoss' : (P.floors.length + 1) + '. Geschoss' }; P.floors.push(f); U.floor = f.id; U.sel = ''; }),
   floorWeg: () => tu(() => { P.rooms.filter(r => r.floor === U.floor).forEach(r => loescheRaum(r.id)); P.floors = P.floors.filter(f => f.id !== U.floor); U.floor = P.floors[0].id; }),
-  autoplan: () => { const r = tu(autoPlan); sage(r.geraete || r.gas ? `${mz(r.geraete, 'Gerät', 'Geräte')} und ${mz(r.gas, 'Gruppenadresse', 'Gruppenadressen')} ergänzt.` : 'Es war schon alles zugeordnet.'); },
+  autoplan: () => { const r = tu(autoPlan); sage(r.geraete || r.gas ? `${mz(r.geraete, 'Gerät', 'Geräte')} und ${istLox() ? mz(r.gas, 'Verbindung', 'Verbindungen') : mz(r.gas, 'Gruppenadresse', 'Gruppenadressen')} ergänzt.` : 'Es war schon alles zugeordnet.'); },
   punktNeu: d => tu(() => { U.sel = neuerPunkt(hierRaum(), d.t).id; }), geraetNeu: d => tu(() => { U.sel = neuesGeraet(d.pn, hierRaum()).id; }),
   raumVorschlag: d => tu(() => { raumFehlt(raum(d.id)).forEach(([t, n]) => { for (let i = 0; i < n; i++) PUNKT[t] ? neuerPunkt(d.id, t) : neuesGeraet(stdGeraet(t), d.id); }); ordneRaum(raum(d.id)); }),
   ordnen: d => tu(() => ordneRaum(raum(d.id))),
   loePunkt: d => tu(() => { U.sel = punkt(d.id).room; loeschePunkt(d.id); }), loeRaum: d => tu(() => { loescheRaum(d.id); U.sel = ''; }), loeGeraet: d => tu(() => { U.sel = U.tab === 'haus' ? geraet(d.id).room || '' : ''; loescheGeraet(d.id); }),
-  laden: d => { tu(() => lade(geraet(d.id))); sage('In das virtuelle Gerät geladen.'); }, alleLaden: () => { tu(() => P.devices.forEach(lade)); sage('Alle virtuellen Geräte sind geladen.'); },
+  laden: d => { tu(() => lade(geraet(d.id))); sage('In das virtuelle Gerät geladen.'); }, alleLaden: () => { tu(ladeAlles); if (istLox()) loxSchritt(0, 0); sage(istLox() ? 'Im virtuellen Miniserver gespeichert.' : 'Alle virtuellen Geräte sind geladen.'); },
+  system: d => { if (d.s === P.sys) return; const neu = !P.alt[d.s]; U.sel = ''; U.lk = ''; U.ss = ''; U.wg = ''; const anders = { gruppenadressen: 'programm', programm: 'gruppenadressen' }[U.tab]; tu(() => { sysWechsel(d.s); simNeu(); S.person = P.rooms[0]?.id || ''; }); if (anders) gehe(anders, ''); sage(d.s === 'lox' ? (neu && P.points.length ? 'Dein Haus ist jetzt mit Loxone geplant. Der KNX-Stand bleibt erhalten.' : 'Loxone ist gewählt.') : (neu && P.points.length ? 'Dein Haus ist jetzt mit KNX geplant. Der Loxone-Stand bleibt erhalten.' : 'KNX ist gewählt.')); },
+  sucheSys: d => { U.ss = d.s; U.sh = ''; U.st = ''; U.sn = 50; zeichne(); },
+  progSpeichern: () => AKT.alleLaden(), progLive: () => { U.live = !U.live; S.tempo = 10; S.stopp = false; zeichne(); }, progAuto: () => { const n = P.lp.c.length; tu(autoProgramm); sage(P.lp.c.length > n ? mz(P.lp.c.length - n, 'Verbindung', 'Verbindungen') + ' ergänzt.' : 'Es war schon alles verbunden.'); }, expProg: () => speichere(dname() + '-Programmliste.csv', exportProgramm(), 'text/csv'), progGeh: d => { U.ps = d.id; gehe('programm', ''); },
+  progDa: d => { S.person = S.person === d.id ? '' : d.id; loxSchritt(0, 0); zeichne(); }, bauNeu: d => tu(() => { const b = neuerBaustein(d.t, progSeite(), BS[d.t].n); U.sel = b.id; U.lk = ''; }), bauWeg: d => tu(() => { P.lp.b = P.lp.b.filter(b => b.id !== d.id); P.lp.c = P.lp.c.filter(c => !c.a.startsWith(d.id + ':') && !c.b.startsWith(d.id + ':')); U.sel = ''; }), leitWeg: d => tu(() => { P.lp.c = P.lp.c.filter(c => c.id !== d.id); U.sel = ''; }),
+  pvNeu: d => tu(() => { P.pv = P.pv || neuePv(); const l = d.a === 'ow' ? [['Ostdach', 90], ['Westdach', 270]] : [[P.pv.fl.length ? 'Dachfläche ' + (P.pv.fl.length + 1) : 'Süddach', 180]]; l.forEach(([n, a]) => { const f = neueFlaeche(n, a); P.pv.fl.push(f); U.pvf = f.id; }); }), pvWahl: d => { U.pvf = d.id; zeichne(); }, pvFl: () => P.pv.fl.find(f => f.id === U.pvf), pvModul: d => tu(() => { const f = AKT.pvFl(); f.weg = f.weg.includes(d.z) ? f.weg.filter(z => z !== d.z) : [...f.weg, d.z]; }), pvVoll: () => tu(() => { AKT.pvFl().weg = []; }), pvQuer: d => tu(() => { const f = AKT.pvFl(); f.quer = !!d.q; f.weg = []; }), pvFlWeg: () => tu(() => { P.pv.fl = P.pv.fl.filter(f => f.id !== U.pvf); if (!P.pv.fl.length) pvSchrankWeg(); }),
+  pvSchrank: () => { let ok; tu(() => { ok = pvSchrank(); }); sage(ok ? 'Eigener FI und Leitungsschutzschalter für die PV sind im Schrank.' : pvAmp() ? 'Im Schrank ist kein Platz mehr frei.' : 'Über 63 A braucht die Anlage eine eigene Planung.'); }, pvLox: () => { tu(() => { if (!P.devices.some(d => prod(d).t === 'mess')) neuesGeraet('100567'); if (P.cab.items.length) { autoSchrank(); if (P.cab.echt) autoVerdrahte(); } let e = P.lp.b.find(b => b.t === 'energie'); if (!e) { e = neuerBaustein('energie', '', 'Energiemanager'); verbindeLox('h0:ueb', e.id + ':Ueb'); } for (const [k, z] of [['kwWb', 'h0:wb'], ['kwWw', 'h0:ww']]) if (P.pv[k] > 0 && !P.lp.c.some(c => c.b === z)) { const i = [1, 2, 3, 4].find(i => !P.lp.c.some(c => c.a === `${e.id}:V${i}`)); if (i) { verbindeLox(`${e.id}:V${i}`, z); e.par['k' + i] = P.pv[k]; } } ladeAlles(); }); U.ps = ''; sage('Energiemanager und Energiezähler sind eingeplant.'); }, pvLast: d => { S.lox[d.k] = S.lox[d.k] ? 0 : 1; simAnzeige(); },
   linkWeg: d => tu(() => { const g = geraet(U.sel); g.links[d.k] = g.links[d.k].filter(i => i !== d.g); if (!g.links[d.k].length) delete g.links[d.k]; }),
   gaNeu: () => tu(() => { U.sel = neueGa(7, 0, 'Neue Gruppenadresse', '1.001').id; U.suche = ''; }), loeGa: d => tu(() => { loescheGa(g => g.id === d.id); U.sel = ''; }),
   gaWeg: () => { const n = P.gas.length; tu(() => { const s = new Set(P.devices.flatMap(d => objekte(d).flatMap(o => d.links[o.k] || []))); loescheGa(g => !s.has(g.id)); }); sage(`${n - P.gas.length} unbenutzte Adressen gelöscht.`); },
@@ -94,7 +101,7 @@ const AKT = {
   merkTeil: d => { const t = alleTeile().find(t => pid(t) === d.id); if (!t) return; tu(() => { const m = P.extra.find(x => x.id === d.id); if (m) m.n++; else P.extra.push({ id: d.id, name: t.n, her: t.h, eur: t.eur ?? null, n: 1 }); }); sage(t.n + ' steht auf der Stückliste.'); },
   extraN: d => tu(() => { const m = P.extra.find(x => x.id === d.id); m.n += +d.d; if (m.n < 1) P.extra = P.extra.filter(x => x !== m); }), mehrTeile: () => { U.sn = (U.sn || 50) + 50; el('treffer').innerHTML = treffer(); },
   tempo: d => { S.tempo = +d.v; zeichne(); }, simStopp: () => { S.stopp = !S.stopp; zeichne(); }, simNeu: () => { const r = S.person; simNeu(); S.person = r; zeichne(); }, gehRaus: () => { S.person = ''; el('simraum').innerHTML = simRaum(); simAnzeige(); },
-  fenster: d => { fenster(d.id); simAnzeige(); },
+  fenster: d => { fenster(d.id); U.tab === 'simulation' ? simAnzeige() : zeichne(); },
   monSende: () => { const g = adr(el('mga').value), v = Number(el('mwert').value); if (!g || !Number.isFinite(v)) return; U.mga = g.id; if (!sendeHand(g.a, v)) sage('Der Bus ist ohne Spannung.'); simAnzeige(); }
 };
 const hierRaum = () => raum(U.sel)?.id || (punkt(U.sel) || geraet(U.sel)).room;
@@ -123,6 +130,8 @@ const EIN = {
   sfilter: (v, d) => { U[d.k] = v; U.sn = 50; el('treffer').innerHTML = treffer(); },
   wahlRaum: v => { U.wo = v; zeichne(); }, instWahl: (v, d) => tu(() => { P.inst[d.k] = { n: P.inst[d.k]?.n ?? null, w: v }; }), instMenge: (v, d) => tu(() => { P.inst[d.k] = { w: P.inst[d.k]?.w || '', n: v === '' ? null : Math.max(0, +v) }; }),
   fiTyp: v => v && tu(() => P.cab.items.filter(i => i.k === 'fi').forEach(i => { i.amp = '40 A / 30 mA ' + v; })), lsArt: v => v && tu(() => P.cab.items.filter(i => i.k === 'ls').forEach(i => { i.amp = i.amp.replace(/^[BC](?=\d)/, v); })),
+  progSeite: v => { U.ps = v; U.sel = ''; U.lk = ''; zeichne(); }, progExtra: v => v && tu(() => { P.lp.ex.push({ s: progSeite(), ref: v }); }), bauName: v => tu(() => { baustein(U.sel).name = v.trim().slice(0, 80) || BS[baustein(U.sel).t].n; }), bauPar: (v, d) => tu(() => { if (v !== '' && Number.isFinite(+v)) baustein(U.sel).par[d.k] = +v; }), bauRaum: v => tu(() => { const b = baustein(U.sel); b.room = v; delete b.x; delete b.y; U.ps = v; }),
+  pvFeld: (v, d) => tu(() => { const q = PVF[d.g][d.k]; if (v !== '' && Number.isFinite(+v)) P.pv[d.g][d.k] = klemme(+v, q[3], q[4]); }), pvPh: v => tu(() => { P.pv.wr.ph = +v; }), pvHaus: (v, d) => tu(() => { if (v === '') { if (['strom', 'einsp'].includes(d.k)) P.pv[d.k] = null; } else if (+v >= 0) P.pv[d.k] = +v; }), pvFl: (v, d) => tu(() => { const f = AKT.pvFl(); if (d.k === 'n') f.n = v.trim().slice(0, 60) || f.n; else if (Number.isFinite(+v) && v !== '') { const [a, b] = { az: [0, 359], ng: [0, 90], b: [1, 60], h: [1, 30] }[d.k]; f[d.k] = klemme(+v, a, b); } }),
   preis: (v, d) => tu(() => { if (v === '' || (PROD[d.pn] && +v === PROD[d.pn].eur)) delete P.preise[d.pn]; else if (+v >= 0) P.preise[d.pn] = +v; })
 };
 
@@ -135,19 +144,22 @@ document.addEventListener('click', e => {
   if (klickSperre) { klickSperre = false; return; }
   const m = el('datei'); if (m.open && !e.target.closest('#datei')) m.open = false;
   const n = e.target.closest('[data-neu]'); if (n) { tu(() => { const t = neuesTeil(n.dataset.neu, n.dataset.dev ? { dev: n.dataset.dev } : {}); if (t) U.sel = t.id; else sage('Kein freier Platz. Füge ein Verteilerfeld hinzu.'); }); return; }
-  const t = e.target.closest('[data-taste]'); if (t && e.detail === 0) { const [d, i] = t.dataset.taste.split(':'); taste(geraet(d), i); simAnzeige(); return; }
+  const t = e.target.closest('[data-taste]'); if (t && e.detail === 0) { const [d, i] = t.dataset.taste.split(':'); taste(geraet(d), i); anzeigen(); return; }
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; m.open = m.open && !b.closest('.menu'); AKT[b.dataset.act](b.dataset);
 });
 document.addEventListener('pointerdown', e => {
-  if (U.tab === 'haus') planZiehen(e); if (U.tab === 'schrank') schrankZiehen(e); if (U.tab !== 'simulation' || e.button > 0) return;
+  if (U.tab === 'programm') { if (e.button > 0) return; progZiehen(e); }
+  if (U.tab === 'haus') planZiehen(e); if (U.tab === 'schrank') schrankZiehen(e); if (!(U.tab === 'simulation' || U.tab === 'programm' && U.live) || e.button > 0) return;
   const t = e.target.closest('[data-taste]');
-  if (t) { const [d, i] = t.dataset.taste.split(':'), g = geraet(d); let lang = false; const u = setTimeout(() => { lang = true; taste(g, i, true); simAnzeige(); }, 400); ziehe(e, () => { }, ab => { clearTimeout(u); if (lang) taste(g, i, true, true); else if (!ab) taste(g, i); if (U.tab === 'simulation') simAnzeige(); }); return; }
+  if (t) { const [d, i] = t.dataset.taste.split(':'), g = geraet(d); let lang = false; const u = setTimeout(() => { lang = true; taste(g, i, true); anzeigen(); }, 400); ziehe(e, () => { }, ab => { clearTimeout(u); if (lang) taste(g, i, true, true); else if (!ab) taste(g, i); anzeigen(); }); return; }
+  if (U.tab !== 'simulation') return;
   if (e.target.closest('#simpop')) return;
   const s = e.target.closest('[data-teil]'); if (s) { const i = teil(s.dataset.teil); if (i?.dev) popAuf(i.dev); else { popZu(); schalteTeil(s.dataset.teil); } return; }
   if (e.pointerType === 'touch') return;             // Finger: erst beim Loslassen, damit Scrollen geht
   simTipp(e.target);
 });
 document.addEventListener('pointerup', e => { if (U.tab === 'simulation' && e.pointerType === 'touch' && !(e.target.isConnected && e.target.closest('#simpop'))) simTipp(document.elementFromPoint(e.clientX, e.clientY) || document.body); });
+const anzeigen = () => { if (U.tab === 'simulation') simAnzeige(); else if (U.tab === 'programm' && U.live) progLiveBild(); };
 function simTipp(z) {
   if (z.closest('#simpop')) return; const b = z.closest('#stock [data-obj]'); if (b) return popAuf(b.dataset.obj);
   const r = z.closest('#stock [data-raum]')?.dataset.raum; if (r && r !== S.person) { S.person = r; el('simraum').innerHTML = simRaum(); simAnzeige(); }
@@ -159,14 +171,14 @@ document.addEventListener('change', e => { const d = e.target.dataset; if (e.tar
 document.addEventListener('input', e => {
   const d = e.target.dataset; if (d.liveIn) { U[d.liveIn] = e.target.value; clearTimeout(U.lt); U.lt = setTimeout(zeichne, 200); }
   if (d.suche != null) { U.sq = e.target.value; U.sn = 50; clearTimeout(U.lt); U.lt = setTimeout(() => { if (el('treffer')) el('treffer').innerHTML = treffer(); }, 120); }
-  if (d.regler) { S[d.regler] = +e.target.value; simAnzeige(); } if (d.soll) { sollwert(geraet(d.soll), +e.target.value); simAnzeige(); }
+  if (d.regler) { S[d.regler] = +e.target.value; simAnzeige(); } if (d.soll) { setzeSoll(d.soll, +e.target.value); simAnzeige(); }
 });
 document.addEventListener('keydown', e => {
   const feld = e.target.closest('input,select,textarea');
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !feld) { e.preventDefault(); AKT[e.shiftKey ? 'redo' : 'undo'](); return; }
   const kl = e.target.closest?.('[data-kl]')?.dataset.kl; if (kl && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (U.kl && U.kl !== kl) verbindeKlemmen(U.kl, kl); else { U.kl = kl; zeichne(); } return; }
   const s = e.target.closest?.('[data-teil]'); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (U.tab === 'simulation') { const i = teil(s.dataset.teil); i?.dev ? popAuf(i.dev) : schalteTeil(s.dataset.teil); } else { U.sel = s.dataset.teil; zeichne(); } }
-  if ((e.key === 'Delete' || e.key === 'Backspace') && !feld && U.sel) { const i = U.sel; if (U.tab === 'schrank' && U.draht && P.cab.wires.some(w => w.id === i)) AKT.drahtWeg({ id: i }); else if (U.tab === 'schrank' && teil(i)) AKT.teilWeg({ id: i }); else if (U.tab === 'haus' && punkt(i)) AKT.loePunkt({ id: i }); else if (U.tab === 'haus' && geraet(i)) AKT.loeGeraet({ id: i }); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && !feld && U.sel) { const i = U.sel; if (U.tab === 'programm') { if (baustein(i)) AKT.bauWeg({ id: i }); else if (P.lp.c.some(c => c.id === i)) AKT.leitWeg({ id: i }); } else if (U.tab === 'schrank' && U.draht && P.cab.wires.some(w => w.id === i)) AKT.drahtWeg({ id: i }); else if (U.tab === 'schrank' && teil(i)) AKT.teilWeg({ id: i }); else if (U.tab === 'haus' && punkt(i)) AKT.loePunkt({ id: i }); else if (U.tab === 'haus' && geraet(i)) AKT.loeGeraet({ id: i }); }
 });
 el('fdatei').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -177,7 +189,7 @@ el('fdatei').addEventListener('change', async e => {
     else ersetze(pruefeDatei(JSON.parse(t)), f.name + ' geöffnet.');
   } catch (x) { sage(x instanceof SyntaxError ? 'Diese Datei lässt sich nicht lesen.' : x.message); }
 });
-function ausHash() { const h = location.hash.slice(1), t = TABS.some(x => x[0] === h) ? h : 'haus'; if (t !== U.tab) window.scrollTo(0, 0); U.tab = t; zeichne(); const a = document.querySelector('#reiter [aria-current]'), n = el('reiter'); if (a) n.scrollLeft = a.offsetLeft - n.clientWidth / 2 + a.offsetWidth / 2; }
+function ausHash() { const h = location.hash.slice(1), t = tabs().some(x => x[0] === h) ? h : 'haus'; if (t !== U.tab) window.scrollTo(0, 0); U.tab = t; zeichne(); const a = document.querySelector('#reiter [aria-current]'), n = el('reiter'); if (a) n.scrollLeft = a.offsetLeft - n.clientWidth / 2 + a.offsetWidth / 2; }
 addEventListener('hashchange', ausHash);
 
 // ---------- Start ----------
@@ -188,5 +200,5 @@ if (!P.ord) { const alt = JSON.stringify(P); if (P.name === 'Beispielhaus') { P.
 simNeu(); U.floor = P.floors[0].id; if (!geaendert) U.sel = P.rooms[0]?.id || ''; S.person = P.rooms[0]?.id || '';
 ausHash(); wolkeStart();
 let letzte = performance.now(), bildT = 0;
-function lauf(t) { const s = (t - letzte) / 1000; letzte = t; if (U.tab === 'simulation') { simLauf(s); if (t - bildT > 160) { bildT = t; simAnzeige(); } } requestAnimationFrame(lauf); }
+function lauf(t) { const s = (t - letzte) / 1000; letzte = t; if (U.tab === 'simulation' || U.live && U.tab === 'programm') { simLauf(s); if (t - bildT > 160) { bildT = t; anzeigen(); } } requestAnimationFrame(lauf); }
 requestAnimationFrame(lauf);

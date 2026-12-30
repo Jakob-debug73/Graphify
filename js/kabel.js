@@ -1,6 +1,6 @@
 // Verkabelung im Zählerschrank: Klemmen, Leitungen, automatisches Verdrahten, Stromweg und Prüfung.
 // Aderfarben Österreich: Zählerzuleitung schwarz, Zählerableitung braun, N hellblau, PE grün-gelb.
-const ADER = { sw: ['Schwarz', '#1c1c1c'], br: ['Braun', '#8a4b1c'], gr: ['Grau', '#8d959b'], bl: ['Hellblau', '#2b8fe0'], gg: ['Grün-gelb', '#2e9a3c'], br_: ['Bus rot', '#e0261b'], bs_: ['Bus schwarz', '#555'] };
+const ADER = { sw: ['Schwarz', '#1c1c1c'], br: ['Braun', '#8a4b1c'], gr: ['Grau', '#8d959b'], bl: ['Hellblau', '#2b8fe0'], gg: ['Grün-gelb', '#2e9a3c'], br_: ['Bus rot', '#e0261b'], bs_: ['Bus schwarz', '#555'], or: ['24 V orange', '#f07d1a'], ow: ['0 V orange-weiß', '#c9a27c'] };
 const QUER = [0.8, 1.5, 2.5, 4, 6, 10, 16, 25];
 const zaehlerFeld = () => P.cab.fields.findIndex(f => f.zp);
 const zfReihen = () => { const f = zaehlerFeld(), l = []; if (f >= 0) for (let r = 0; r < P.cab.rows; r++) if (zone(f, r) === 'zf') l.push(r); return l; };
@@ -21,7 +21,7 @@ function klemmen(i) {
     case 'knx': {
       const d = geraet(i.dev), p = d && prod(d); if (!p) return []; const rb = Object.hasOwn(REGBILD, d.prod) ? REGBILD[d.prod] : null, b = v([['+'], ['-', '−']], 'u', 0, Math.min(1, 2 / p.te)); if (rb) { b[0].x = rb[0]; b[1].x = rb[1]; } const gr = rb?.[2] || [.04, .96];
       if (p.t === 'psu') return [...v([['L'], ['N'], ['PE']], 'o', ...gr), ...b];
-      if (p.t === 'ip' || p.t === 'bin' || p.t === 'wetter') return b;
+      if (['ip', 'bin', 'wetter', 'ext', 'mess'].includes(p.t)) return b;
       return [...Array.from({ length: p.ch }, (_, j) => j + 1).filter(c => d.ch[c]).map(c => ({ k: 'L' + c, n: 'L' + c, s: 'o', x: gr[0] + (gr[1] - gr[0]) * (c - .5) / p.ch })), ...b];
     }
     default: return [];
@@ -35,6 +35,7 @@ function putzeDraehte() { if (P.cab.wires?.length) P.cab.wires = P.cab.wires.fil
 
 // ---------- Soll-Verdrahtung ----------
 const SCHRITT = ['Hauptleitungsklemme zur Vorzählersicherung', 'Vorzählersicherung und N zum Zähler', 'Zähler zur Nachzähler-Hauptsicherung', 'Hauptsicherung und N zu FI und Überspannungsschutz', 'Schutzleiter zur PE-Leiste', 'FI zu N-Leiste und Leitungsschutzschaltern', 'Stromkreise zu den Aktoren und zur KNX-Versorgung', 'KNX-Busleitung zu allen Geräten im Schrank'];
+const schrittName = i => istLox() ? [6, 7].includes(i) ? ['Stromkreise zu den Relais, Dimmern und zum Netzteil', '24 V zu Miniserver und Extensions, Link und Tree laufen mit'][i - 6] : SCHRITT[i] : SCHRITT[i];
 function sollDraehte() {
   const o = [], it = P.cab.items, eins = k => it.find(i => i.k === k), add = (s, a, b, f, q) => o.push({ s, a, b, f, q });
   const hlk = eins('hlk'), vor = eins('vor'), hs = eins('hs'), pe = eins('pe'), spd = it.filter(i => i.k === 'spd'), fis = it.filter(i => i.k === 'fi'), z = zaehlerFeld() >= 0, F = ['br', 'sw', 'gr'], sk = [0, 1, 2];
@@ -57,7 +58,7 @@ function sollDraehte() {
     for (const d of P.devices.filter(d => d.ls === l.id && prod(d).t === 'psu')) { const a = it.find(i => i.dev === d.id), n = it.find(i => i.k === 'nkl' && i.fi === l.fi); if (!a) continue; add(6, `${l.id}:2`, `${a.id}:L`, 'br', q); if (n) add(6, `${a.id}:N`, `${n.id}:n2`, 'bl', q); if (pe) add(6, `${a.id}:PE`, `${pe.id}:p3`, 'gg', q); }
   }
   const psu = it.filter(i => i.dev && prod(geraet(i.dev)).t === 'psu'), rest = it.filter(i => i.dev && prod(geraet(i.dev)).t !== 'psu').sort((a, b) => a.f - b.f || a.r - b.r || a.x - b.x);
-  if (psu[0]) { let v = psu[0]; for (const r of rest) { add(7, `${v.id}:+`, `${r.id}:+`, 'br_', .8); add(7, `${v.id}:-`, `${r.id}:-`, 'bs_', .8); v = r; } }
+  if (psu[0]) { let v = psu[0]; for (const r of rest) { add(7, `${v.id}:+`, `${r.id}:+`, istLox() ? 'or' : 'br_', istLox() ? 1.5 : .8); add(7, `${v.id}:-`, `${r.id}:-`, istLox() ? 'ow' : 'bs_', istLox() ? 1.5 : .8); v = r; } }
   return o;
 }
 // nur über Leitungen verbundene Klemmen; Sammelleisten zählen als ein Punkt
@@ -76,7 +77,7 @@ function autoVerdrahte(nurSchritt) {
 function vorschlagAder(a, b) {
   const s = sollDraehte().find(s => (s.a === a && s.b === b) || (s.a === b && s.b === a)); if (s) return s;
   const x = klemme_(a), y = klemme_(b), k = [x.q.n, y.q.n], typ = [x.i.k, y.i.k];
-  if (k.includes('+')) return { f: 'br_', q: .8 }; if (k.includes('−')) return { f: 'bs_', q: .8 };
+  if (k.includes('+')) return istLox() ? { f: 'or', q: 1.5 } : { f: 'br_', q: .8 }; if (k.includes('−')) return istLox() ? { f: 'ow', q: 1.5 } : { f: 'bs_', q: .8 };
   const q = typ.includes('hlk') ? 16 : typ.some(t => ['zak', 'vor', 'hs', 'fi'].includes(t)) ? 10 : 1.5;
   if (k.includes('PE')) return { f: 'gg', q }; if (k.includes('N')) return { f: 'bl', q };
   return { f: typ.includes('vor') || typ.includes('hlk') ? 'sw' : 'br', q };
@@ -103,25 +104,25 @@ function netz(aus) {
   if (schlimm.length) { psu = false; bus.clear(); }          // Kurzschluss: die Vorzählersicherung löst aus
   return { pot, kurz: alle, ausgeloest: schlimm.length > 0, hatL: n => !schlimm.length && hatL(n), psu, bus, verpolt };
 }
-function punktStrom(p, n) { const k = kanalVon(p.id); if (!k) return false; const i = P.cab.items.find(i => i.dev === k.d.id); return !!i && !S?.aus.has(i.id) && n.hatL(`${i.id}:L${k.c}`); }
+function punktStrom(p, n, soll) { const k = kanalVon(p.id); if (!k) return false; if (!prod(k.d).te) return p.t === 'heiz' ? n.psu : !!p.ls && n.hatL(p.ls + ':2'); const i = P.cab.items.find(i => i.dev === k.d.id); return !!i && (soll || !S?.aus.has(i.id)) && n.hatL(`${i.id}:L${k.c}`); }
 
 function pruefeDraht(add) {
   if (!P.cab.echt) { if (P.cab.items.length) add('i', 'schrank', 'Der Schrank ist noch nicht verdrahtet. Die Simulation nimmt an, dass alles richtig angeschlossen ist.'); return; }
   const n = netz(new Set()), fis = new Set(P.cab.items.filter(i => i.k === 'fi').map(i => i.id)), ohneFi = netz(fis), W = P.cab.wires;
   const wort = { 'Bus+': 'Bus rot', 'Bus-': 'Bus schwarz' };
-  n.kurz.forEach(([k, t]) => { const [a, b] = k.split('+').length > 2 ? [k.split('+')[0], k.split('+').slice(1).join('+')] : k.split('+'); add('f', 'schrank', k === 'N+PE' ? `N und PE sind nach der Hauptleitungsklemme verbunden (${klName(t)}).` : k.includes('Bus') ? `Netzspannung und KNX-Bus sind verbunden oder der Bus ist kurzgeschlossen (${klName(t)}).` : `Kurzschluss zwischen ${a} und ${b} (${klName(t)}).`); });
+  n.kurz.forEach(([k, t]) => { const [a, b] = k.split('+').length > 2 ? [k.split('+')[0], k.split('+').slice(1).join('+')] : k.split('+'); add('f', 'schrank', k === 'N+PE' ? `N und PE sind nach der Hauptleitungsklemme verbunden (${klName(t)}).` : k.includes('Bus') ? `Netzspannung und ${sn('bus')} sind verbunden oder ${istLox() ? 'die 24 V sind' : 'der Bus ist'} kurzgeschlossen (${klName(t)}).` : `Kurzschluss zwischen ${a} und ${b} (${klName(t)}).`); });
   if (n.ausgeloest) return;
   const falsch = W.filter(w => { const s = n.pot.get(w.a); if (!s) return false; const N = s.has('N'), E = s.has('PE'); return N ? w.f !== 'bl' : E ? w.f !== 'gg' : ['L1', 'L2', 'L3'].some(l => s.has(l)) && ['bl', 'gg'].includes(w.f); });
   if (falsch.length) add('f', 'schrank', `${mz(falsch.length, 'Leitung hat', 'Leitungen haben')} die falsche Aderfarbe, zum Beispiel an ${klName(falsch[0].a)}. N ist hellblau, PE grün-gelb.`, falsch[0].id);
-  const teil = t => klemme_(t)?.i, duenn = W.filter(w => { const a = teil(w.a), b = teil(w.b), k = [a?.k, b?.k]; if (['br_', 'bs_'].includes(w.f)) return false; if (k.some(x => ['zak', 'vor', 'hs'].includes(x)) || (k.includes('fi') && k.includes('hlk'))) return w.q < 10; if (k.includes('fi')) return w.q < 4; const l = [a, b].find(x => x && (x.k === 'ls' || x.k === 'ls3')); return w.q < (l && /1[6-9]|20/.test(l.amp) ? 2.5 : 1.5); });
+  const teil = t => klemme_(t)?.i, duenn = W.filter(w => { const a = teil(w.a), b = teil(w.b), k = [a?.k, b?.k]; if (BUSF.includes(w.f)) return false; if (k.some(x => ['zak', 'vor', 'hs'].includes(x)) || (k.includes('fi') && k.includes('hlk'))) return w.q < 10; if (k.includes('fi')) return w.q < 4; const l = [a, b].find(x => x && (x.k === 'ls' || x.k === 'ls3')); return w.q < (l && /1[6-9]|20/.test(l.amp) ? 2.5 : 1.5); });
   if (duenn.length) add('f', 'schrank', `${mz(duenn.length, 'Leitung ist', 'Leitungen sind')} zu dünn, zum Beispiel von ${klName(duenn[0].a)} nach ${klName(duenn[0].b)}.`, duenn[0].id);
-  const tot = P.points.filter(p => PUNKT[p.t].akt !== 'bin' && kanalVon(p.id) && !(() => { const k = kanalVon(p.id), i = P.cab.items.find(i => i.dev === k.d.id); return i && n.hatL(`${i.id}:L${k.c}`); })());
+  const tot = P.points.filter(p => PUNKT[p.t].akt !== 'bin' && kanalVon(p.id) && !punktStrom(p, n, 1));
   if (tot.length) add('f', 'schrank', `${mz(tot.length, 'Verbraucher bekommt', 'Verbraucher bekommen')} keinen Strom, zum Beispiel ${raum(tot[0].room).name}, ${tot[0].name}.`);
   const um = P.cab.items.filter(i => (i.k === 'ls' || i.k === 'ls3') && ohneFi.hatL(i.id + ':1')); if (um.length) add('f', 'schrank', `${mz(um.length, 'Stromkreis umgeht', 'Stromkreise umgehen')} den FI, zum Beispiel ${teilName(um[0])}.`, um[0].id);
   P.cab.items.filter(i => i.k === 'fi' && !n.pot.get(i.id + ':N1')?.has('N')).forEach(i => add('f', 'schrank', `${teilName(i)}: der Neutralleiter fehlt.`, i.id));
   P.cab.items.filter(i => i.k === 'spd' && !n.pot.get(i.id + ':PE')?.has('PE')).forEach(i => add('f', 'schrank', 'Der Überspannungsschutz ist nicht mit PE verbunden.', i.id));
-  if (!n.psu && P.devices.some(d => prod(d).t === 'psu')) add('f', 'schrank', 'Die KNX-Spannungsversorgung bekommt keinen Strom.');
-  else { const o = P.cab.items.filter(i => i.dev && !n.bus.has(i.dev)); if (o.length) add('f', 'schrank', `${mz(o.length, 'KNX-Gerät ist', 'KNX-Geräte sind')} nicht am Bus angeschlossen, zum Beispiel ${teilName(o[0])}${n.verpolt.has(o[0].dev) ? ' (Rot und Schwarz vertauscht)' : ''}.`, o[0].id); }
+  if (!n.psu && P.devices.some(d => prod(d).t === 'psu')) add('f', 'schrank', `Die ${sn('psu')} bekommt keinen Strom.`);
+  else { const o = P.cab.items.filter(i => i.dev && !n.bus.has(i.dev)); if (o.length) add('f', 'schrank', `${mz(o.length, sn('e') + ' ist', sn('g') + ' sind')} nicht ${istLox() ? 'an 24 V' : 'am Bus'} angeschlossen, zum Beispiel ${teilName(o[0])}${n.verpolt.has(o[0].dev) ? ' (Plus und Minus vertauscht)' : ''}.`, o[0].id); }
 }
 
 // ---------- Zeichnen ----------
@@ -137,7 +138,7 @@ function drahtPfad(w, j) {
   const mitte = (a.x + b.x) / 2; let g = 0, d = 1e9; for (let f = 0; f <= P.cab.fields.length; f++) { const x = feldX(f) - FG / 2, e = Math.abs(x - mitte) + Math.abs(x - b.x) * .5; if (e < d) { d = e; g = x; } }
   return `M${n(a.x)} ${n(a.y)}V${n(ka)}H${n(g + o2)}V${n(kb)}H${n(b.x)}V${n(b.y)}`;
 }
-const NETZE = { haupt: 'Zähler, Haupt- und Schutzleitungen', kreis: 'Stromkreise', bus: 'KNX-Bus' }, netzArt = w => ['br_', 'bs_'].includes(w.f) ? 'bus' : w.q >= 6 ? 'haupt' : 'kreis';
+const NETZE = { haupt: 'Zähler, Haupt- und Schutzleitungen', kreis: 'Stromkreise', bus: 'KNX-Bus' }, netzArt = w => BUSF.includes(w.f) ? 'bus' : w.q >= 6 ? 'haupt' : 'kreis';
 function drahtSvg(sim) {
   const zeigeTot = sim || S.aus.size > 0, n = zeigeTot ? jetztNetz() : null;
   return (P.cab.wires || []).map((w, j) => {
@@ -156,9 +157,9 @@ function verbindeKlemmen(a, b) {
 function drahtPanel() {
   const w = P.cab.wires.find(x => x.id === U.sel), gr = drahtGruppen(), soll = sollDraehte(), farben = (id, val, auto) => `<select id="${id}" data-in="${id}">${auto ? '<option value="">Automatisch</option>' : ''}${Object.entries(ADER).map(([k, [n]]) => opt(k, n, val)).join('')}</select>`, quer = (id, val, auto) => `<select id="${id}" data-in="${id}">${auto ? '<option value="">Automatisch</option>' : ''}${QUER.map(q => opt(String(q), zahl(q) + ' mm²', String(val || ''))).join('')}</select>`;
   return `<h2>Verdrahten</h2><p>${U.kl ? `Start: <b>${esc(klName(U.kl))}</b>. Tippe jetzt die zweite Klemme an.` : 'Tippe eine Klemme an und dann die zweite, oder ziehe eine Leitung von Klemme zu Klemme.'}</p>
-    <label style="margin-bottom:8px">Hervorheben<select id="netzart" data-in="netzart"><option value="">Alle Leitungen</option>${Object.entries(NETZE).map(([k, n]) => opt(k, n, U.netzart)).join('')}</select></label>
+    <label style="margin-bottom:8px">Hervorheben<select id="netzart" data-in="netzart"><option value="">Alle Leitungen</option>${Object.entries(NETZE).map(([k, n]) => opt(k, k === 'bus' ? sn('bus') : n, U.netzart)).join('')}</select></label>
     <div class="zwei"><label>Aderfarbe${farben('ader', U.ader, 1)}</label><label>Querschnitt${quer('quer', U.quer, 1)}</label></div>
     ${w ? `<h3>Gewählte Leitung</h3><p class="leise">${esc(klName(w.a))}<br>nach ${esc(klName(w.b))}</p><div class="zwei"><label>Aderfarbe${farben('wf', w.f)}</label><label>Querschnitt${quer('wq', w.q)}</label></div><p style="margin-top:8px"><button class="weg" data-act="drahtWeg" data-id="${w.id}">Leitung entfernen</button></p>` : ''}
-    <h3>Schritt für Schritt</h3>${SCHRITT.map((n, i) => { const l = soll.filter(s => s.s === i), ok = l.filter(s => gr(s.a, s.b)).length; return `<div class="obj"><b>${i + 1}. ${n}</b><div style="display:flex;align-items:center;gap:8px"><span class="leise" style="flex:1">${!l.length ? 'Bauteile fehlen noch' : ok === l.length ? 'Fertig' : `${ok} von ${l.length} Verbindungen`}</span>${l.length && ok < l.length ? `<button data-act="drahtSchritt" data-s="${i}" style="min-height:34px">Zeigen und verdrahten</button>` : ''}</div></div>`; }).join('')}
+    <h3>Schritt für Schritt</h3>${SCHRITT.map((n, i) => { const l = soll.filter(s => s.s === i), ok = l.filter(s => gr(s.a, s.b)).length; return `<div class="obj"><b>${i + 1}. ${schrittName(i)}</b><div style="display:flex;align-items:center;gap:8px"><span class="leise" style="flex:1">${!l.length ? 'Bauteile fehlen noch' : ok === l.length ? 'Fertig' : `${ok} von ${l.length} Verbindungen`}</span>${l.length && ok < l.length ? `<button data-act="drahtSchritt" data-s="${i}" style="min-height:34px">Zeigen und verdrahten</button>` : ''}</div></div>`; }).join('')}
     <div class="stapel" style="margin-top:12px"><button class="haupt" data-act="drahtAuto">Alles automatisch verdrahten</button>${P.cab.wires.length ? '<button data-act="drahtLeer">Alle Leitungen entfernen</button>' : ''}<label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" id="echt" data-in="echt" ${P.cab.echt ? 'checked' : ''} style="width:20px;height:20px;margin:0"> Simulation nach dieser Verkabelung</label></div>`;
 }

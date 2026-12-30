@@ -5,15 +5,15 @@ const DT = 5;                               // größter Rechenschritt in Simula
 const klemme = (v, a, b) => Math.min(b, Math.max(a, v));
 
 function simNeu() {
-  S = { t: 0, zeit: 17.5 * 3600, tempo: 10, taus: 4, wolken: 0.3, wind: 3, person: '', aus: new Set(), dev: {}, pt: {}, rm: {}, log: [], q: [], nr: 0, last: 0, stopp: false, kwh: 0, weg: 0, wegGrund: '' };
-  simAbgleich(); return S;
+  S = { t: 0, zeit: 17.5 * 3600, tempo: 10, monat: 10, taus: 4, wolken: 0.3, wind: 3, person: '', aus: new Set(), dev: {}, pt: {}, rm: {}, log: [], q: [], nr: 0, last: 0, stopp: false, kwh: 0, weg: 0, wegGrund: '', lox: loxNeu(), pv: pvNeu() };
+  simAbgleich(); if (istLox()) loxSchritt(0, 0); return S;
 }
 // Laufzeitwerte für neue Elemente anlegen, Empfängerliste aufbauen
 function simAbgleich() {
   for (const p of P.points) S.pt[p.id] = S.pt[p.id] || { on: false, wert: 0, pos: 0, ziel: null, ventil: 0, offen: false };
   for (const r of P.rooms) S.rm[r.id] = S.rm[r.id] || { temp: 19.5 };
   for (const d of P.devices) S.dev[d.id] = S.dev[d.id] || { val: {}, sent: {}, tick: 0, soll: d.prog?.par.soll ?? 21, i: 0, nach: 0, sperre: false, daem: null };
-  S.netz = null; S.rx = {};
+  S.netz = null; S.rx = {}; loxAbgleich();
   for (const d of P.devices) if (d.prog) for (const [k, l] of Object.entries(d.prog.links)) if (/^(soll|fen|wind|st)$|\.(sw|rel|val|ud|stp|pos|y|st)$/.test(k) && istEmpfang(d, k)) for (const a of l) (S.rx[a] = S.rx[a] || []).push([d, k]);
 }
 function istEmpfang(d, k) {
@@ -28,7 +28,7 @@ function kreisEin(ls) { const i = teil(ls); if (!i) return hauptEin(); return ha
 // Nach Verdrahtung rechnen, wenn das Projekt eine eigene Verkabelung hat
 const echt = () => !!P.cab.echt;
 const jetztNetz = () => S.netz || (S.netz = netz(S.aus));
-const punktEin = p => echt() ? punktStrom(p, jetztNetz()) : kreisEin(p.ls);
+const punktEin = p => echt() ? punktStrom(p, jetztNetz()) : istLox() && p.t === 'heiz' ? busEin() : kreisEin(p.ls);
 const busAn = d => { if (!busEin()) return false; if (!echt() || !P.cab.items.some(i => i.dev === d.id)) return true; return jetztNetz().bus.has(d.id); };
 function busEin() { if (echt()) return jetztNetz().psu; return P.devices.some(d => prod(d).t === 'psu' && kreisEin(d.ls) && !P.cab.items.some(i => i.dev === d.id && S.aus.has(i.id))); }
 function leistung() { return P.points.reduce((s, p) => { const r = S.pt[p.id]; if (!r || !punktEin(p)) return s; return s + (p.t === 'dim' ? p.w * r.wert / 100 : p.t === 'heiz' ? (r.ventil > 0 ? p.w : 0) : r.on ? p.w : 0); }, 0); }
@@ -80,6 +80,7 @@ function dimFertig(d, c, r) { r.wert = Math.round(r.wert); r.on = r.wert > 0; if
 
 // ---------- Bedienung ----------
 function taste(d, i, lang, ende) {
+  if (istLox()) return loxTaste(d, i, lang, ende);
   const f = d.prog?.keys[i]?.f; if (!f || f === '-') { S.weg++; S.wegGrund = 'Diese Taste hat keine geladene Funktion.'; return; }
   const a = `t${i}.a`, st = S.dev[d.id].val[`t${i}.st`], um = () => sende(d, a, (st ?? S.dev[d.id].sent[a] ?? 0) ? 0 : 1);
   if (ende) { if (f === 'dim') sende(d, `t${i}.b`, 0); }
@@ -91,22 +92,24 @@ function taste(d, i, lang, ende) {
   bus();
 }
 function fenster(pid) {
-  const r = S.pt[pid]; r.offen = !r.offen; const k = kanalVon(pid); if (k) sende(k.d, `c${k.c}.z`, r.offen ? 1 : 0); bus();
+  const r = S.pt[pid]; r.offen = !r.offen; if (istLox()) return loxSchritt(0, 0); const k = kanalVon(pid); if (k) sende(k.d, `c${k.c}.z`, r.offen ? 1 : 0); bus();
 }
 function sollwert(d, v) { S.dev[d.id].soll = v; S.dev[d.id].tick = 1e9; }
 
 // ---------- Haus ----------
-function tageslicht() { const h = S.zeit / 3600 % 24, s = Math.sin((h - 7) / 10 * Math.PI); return h > 7 && h < 17 ? Math.round(s * 40000 * (1 - S.wolken * .85)) + 5 : 2; }
+// halbe Tageslänge und Helligkeit zu Mittag je Monat
+const TAGL = [4.3, 5, 5.9, 6.8, 7.6, 8, 7.8, 7.1, 6.1, 5, 4.5, 4.1], MITTAG = [24, 34, 50, 64, 74, 78, 76, 68, 55, 40, 27, 21];
+function tageslicht() { const h = S.zeit / 3600 % 24, H = TAGL[S.monat - 1], s = Math.sin((h - 12 + H) / (2 * H) * Math.PI); return h > 12 - H && h < 12 + H ? Math.round(s * MITTAG[S.monat - 1] * 1000 * (1 - S.wolken * .85)) + 5 : 2; }
 const raumLux = r => { const j = P.points.filter(p => p.room === r.id && p.t === 'jal'), auf = j.length ? j.reduce((s, p) => s + 1 - S.pt[p.id].pos / 100, 0) / j.length : .15; return tageslicht() * .03 * auf; };
 
 function schritt(dt, echt) {
-  S.t += dt; S.zeit = (S.zeit + dt) % 86400; S.kwh += leistung() * dt / 3.6e6;
+  S.t += dt; S.zeit = (S.zeit + dt) % 86400; pvSchritt(dt);
   const strom = busEin();
   for (const d of P.devices) {
     if (!d.prog) continue; const t = prod(d).t, D = S.dev[d.id], par = d.prog.par;
     if (t === 'dim') for (const [c, pid] of Object.entries(d.ch)) { const r = S.pt[pid]; if (!r?.ramp) continue; r.wert = klemme(r.wert + r.ramp * echt * 100 / Math.max(1, par.zeit), 1, 100); r.on = true; if (r.wert === 100 || r.wert === 1) { r.ramp = 0; dimFertig(d, `c${c}.`, r); } }
     if (t === 'jal') for (const [c, pid] of Object.entries(d.ch)) { const r = S.pt[pid]; if (!r || r.ziel === null || !punktEin(punkt(pid))) continue; const s = dt * 100 / Math.max(5, par.zeit); r.pos = Math.abs(r.ziel - r.pos) <= s ? r.ziel : r.pos + Math.sign(r.ziel - r.pos) * s; if (r.pos === r.ziel) { r.ziel = null; r.pos = Math.round(r.pos); sende(d, `c${c}.spos`, r.pos); } }
-    if (!strom) continue;
+    if (!strom || istLox()) continue;
     if (t === 'rtr' && d.room && (D.tick += dt) >= 120) {
       D.tick = 0; const ist = S.rm[d.room].temp, soll = D.val.fen ? par.frost : D.soll, e = soll - ist;
       D.i = klemme(D.i + e * .8, 0, 60); if (e < -.5) D.i = 0;
@@ -124,6 +127,7 @@ function schritt(dt, echt) {
       const nacht = lux < par.daem; if (D.daem !== null && nacht !== D.daem) sende(d, 'daem', nacht ? 1 : 0); D.daem = nacht;
     }
   }
+  if (istLox()) loxSchritt(dt, echt);
   if (!strom) for (const d of P.devices) if (prod(d).t === 'dim') for (const p of Object.values(d.ch)) if (S.pt[p]) S.pt[p].ramp = 0;
   // einfache Wärmebilanz: Heizleistung gegen Verlust, offenes Fenster kühlt schnell aus
   for (const r of P.rooms) {

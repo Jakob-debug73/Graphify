@@ -10,17 +10,17 @@ function foto(nr, px = 64, idx = 0, name = '') {
 const RAUMART = ['taster', 'rtr', 'pir'], EINZELN = ['psu', 'ip'], WAHLGRUPPE = ['taster', 'rtr', 'pir', 'sw', 'dim', 'jal', 'heiz', 'bin', 'psu', 'ip'];
 const STD = { ...RAUMGERAET, psu: 'STC-0640.02S', ip: 'SCN-IP000.03' };
 function stdGeraet(t) {
-  const w = P.serie[t]; if (!w) return STD[t]; if (EINZELN.includes(t)) return PROD[w]?.t === t ? w : STD[t];
-  const [s, f] = w.split('|'), l = Object.entries(PROD).filter(([, p]) => p.t === t && p.serie === s && (!f || p.farbe === f)); return (l.find(([, p]) => p.ch === 4) || l[0] || [STD[t]])[0];
+  const std = istLox() ? LOXSTD : STD, w = P.serie[t]; if (!w) return std[t]; if (EINZELN.includes(t)) return PROD[w]?.t === t ? w : std[t];
+  const [s, f] = w.split('|'), l = prodListe().filter(([, p]) => p.t === t && p.serie === s && (!f || p.farbe === f)); return (l.find(([, p]) => p.ch === 4) || l[0] || [std[t]])[0];
 }
 // Ersatz für ein Raumgerät in einer anderen Baureihe: gleiche Tastenzahl, sonst die nächstgrößere, die für die belegten Tasten reicht
 function ersatz(d, serie, farbe) {
-  const p = prod(d), min = Math.max(0, ...Object.keys(d.keys).filter(i => d.keys[i].f !== '-').map(Number)), l = Object.entries(PROD).filter(([, q]) => q.t === p.t && q.serie === serie && q.farbe === farbe && q.ch >= min).sort((a, b) => a[1].ch - b[1].ch);
+  const p = prod(d), min = Math.max(0, ...Object.keys(d.keys).filter(i => d.keys[i].f !== '-').map(Number)), l = prodListe().filter(([, q]) => q.t === p.t && q.serie === serie && q.farbe === farbe && q.ch >= min).sort((a, b) => a[1].ch - b[1].ch);
   return (l.find(([, q]) => q.ch === p.ch) || l.find(([, q]) => q.ch > p.ch) || l.at(-1) || [null])[0];
 }
-const wahlGeraete = t => P.devices.filter(d => prod(d).t === t && (!RAUMART.includes(t) || !U.wo || d.room === U.wo));
+const wahlGeraete = t => P.devices.filter(d => prod(d).t === t && !prod(d).ms && (!RAUMART.includes(t) || !U.wo || d.room === U.wo));
 function angebote(t) {
-  const alle = Object.entries(PROD).filter(([, p]) => p.t === t), da = wahlGeraete(t), jetzt = da.reduce((s, d) => s + preis(d.prod), 0);
+  const alle = prodListe().filter(([, p]) => p.t === t), da = wahlGeraete(t), jetzt = da.reduce((s, d) => s + preis(d.prod), 0);
   if (EINZELN.includes(t)) return alle.map(([pn, p]) => ({ s: pn, name: p.n, text: p.serie || '', pn, eur: preis(pn), an: da.length > 0 && da.every(d => d.prod === pn), jetzt }));
   const reihen = [...new Set(alle.map(([, p]) => p.serie))];
   if (RAUMART.includes(t)) return reihen.map(s => {
@@ -28,7 +28,7 @@ function angebote(t) {
     const neu = da.map(d => ersatz(d, s, f)), bei = alle.filter(([, p]) => p.serie === s && p.farbe === f), pn = neu.find(Boolean) || (bei.find(([, p]) => p.ch === 4) || bei[0])[0];
     return { s, name: s, farben, f, pn, passt: neu.every(Boolean), eur: neu.reduce((a, n) => a + (n ? preis(n) : 0), 0), ab: Math.min(...bei.map(([n]) => preis(n))), an: da.length > 0 && da.every((d, i) => d.prod === neu[i]), jetzt };
   });
-  const n = P.points.filter(p => PUNKT[p.t].akt === t).length;
+  const n = bedarf(t);
   return reihen.map(s => { const b = guenstigste(t, n, s), z = {}; b.l.forEach(p => z[p] = (z[p] || 0) + 1); return { s, name: s, pn: b.l[0] || alle.find(([, p]) => p.serie === s)[0], text: Object.entries(z).map(([p, k]) => `${k} × ${PROD[p].ch}-fach`).join(', '), eur: b.eur, ab: Math.min(...alle.filter(([, p]) => p.serie === s).map(([q]) => preis(q))), an: da.length > 0 && da.map(d => d.prod).sort().join() === [...b.l].sort().join(), jetzt }; });
 }
 function waehle(t, s, f) {
@@ -39,15 +39,15 @@ function waehle(t, s, f) {
   else if (EINZELN.includes(t)) da.forEach(d => { tausch(d, s); const i = P.cab.items.find(i => i.dev === d.id); if (i && !passt(i, i.f, i.r, i.x)) P.cab.items = P.cab.items.filter(x => x !== i); });
   else if (P.points.some(p => PUNKT[p.t].akt === t)) umbauen(t);
   if (!RAUMART.includes(t) && P.cab.items.length) { autoSchrank(); if (P.cab.echt) autoVerdrahte(); }
-  if (geladen) P.devices.forEach(lade);
+  if (geladen) ladeAlles();
 }
 function wahlHtml() {
-  const t = U.wg || 'taster', raumart = RAUMART.includes(t), da = wahlGeraete(t), l = angebote(t).sort((a, b) => b.an - a.an || (a.eur || a.ab) - (b.eur || b.ab)), n = raumart || EINZELN.includes(t) ? da.length : P.points.filter(p => PUNKT[p.t].akt === t).length;
-  return `<div class="feld"><h2>Material auswählen</h2><div class="leiste">${WAHLGRUPPE.map(k => `<button data-act="wahlGruppe" data-t="${k}" aria-pressed="${k === t}">${TYPNAME[k]}</button>`).join('')}</div>
+  const t = prodListe().some(([, p]) => p.t === U.wg) ? U.wg : 'taster', raumart = RAUMART.includes(t), da = wahlGeraete(t), l = angebote(t).sort((a, b) => b.an - a.an || (a.eur || a.ab) - (b.eur || b.ab)), n = raumart || EINZELN.includes(t) ? da.length : bedarf(t);
+  return `<div class="feld"><h2>Material auswählen</h2><div class="leiste">${WAHLGRUPPE.filter(k => prodListe().some(([, p]) => p.t === k)).map(k => `<button data-act="wahlGruppe" data-t="${k}" aria-pressed="${k === t}">${TYPNAME[k]}</button>`).join('')}</div>
     ${raumart ? `<label style="max-width:320px;margin-bottom:10px">Gilt für<select id="wo" data-in="wahlRaum"><option value="">Das ganze Haus</option>${P.rooms.map(r => opt(r.id, r.name, U.wo)).join('')}</select></label>` : ''}
-    <p class="leise">${raumart ? `${mz(n, 'Gerät', 'Geräte')} ${U.wo ? 'in diesem Raum' : 'im Haus'}. Die Auswahl tauscht sie und gilt auch für neue.` : EINZELN.includes(t) ? 'Die Auswahl tauscht das eingeplante Gerät.' : `Dein Haus braucht ${mz(n, 'Kanal', 'Kanäle')}. Die App stellt je Ausführung die günstigste Kombination zusammen und baut sie in den Schrank ein.`}</p>
+    <p class="leise">${raumart ? `${mz(n, 'Gerät', 'Geräte')} ${U.wo ? 'in diesem Raum' : 'im Haus'}. Die Auswahl tauscht sie und gilt auch für neue.` : EINZELN.includes(t) ? 'Die Auswahl tauscht das eingeplante Gerät.' : `Dein Haus braucht ${mz(n, 'Kanal', 'Kanäle')}${istLox() && msKanaele(t) ? ' zusätzlich zu denen am Miniserver' : ''}. Die App stellt je Ausführung die günstigste Kombination zusammen und baut sie in den Schrank ein.`}</p>
     <div class="karten">${l.map(x => { const dif = amt(x.eur * (EINZELN.includes(t) ? Math.max(1, da.length) : 1) - x.jetzt); return `<div class="karte ${x.an ? 'an' : ''}">${foto(x.pn, 120, 0, x.name)}<b>${esc(x.name)}</b>${x.text ? `<span class="leise">${esc(x.text)}</span>` : ''}
-      ${x.farben?.length > 1 ? `<div class="farben">${x.farben.map(f => `<button data-act="wahlFarbe" data-k="${esc(t + x.s)}" data-f="${esc(f)}" aria-pressed="${f === x.f}" title="${esc(f)}" aria-label="${esc(x.name + ', ' + f)}"><i class="${/schwarz/.test(f) ? 'sw' : /glänz/.test(f) ? 'gl' : ''}"></i></button>`).join('')}<span class="leise">${esc(x.f)}</span></div>` : x.f ? `<span class="leise">${esc(x.f)}</span>` : ''}
+      ${x.farben?.length > 1 ? `<div class="farben">${x.farben.map(f => `<button data-act="wahlFarbe" data-k="${esc(t + x.s)}" data-f="${esc(f)}" aria-pressed="${f === x.f}" title="${esc(f)}" aria-label="${esc(x.name + ', ' + f)}"><i class="${/schwarz|Anthrazit/i.test(f) ? 'sw' : /Gold/.test(f) ? 'go' : /glänz/.test(f) ? 'gl' : ''}"></i></button>`).join('')}<span class="leise">${esc(x.f)}</span></div>` : x.f ? `<span class="leise">${esc(x.f)}</span>` : ''}
       <span class="preis">${n && x.eur ? euro(x.eur) : 'ab ' + euro(x.ab ?? x.eur)}</span><span class="leise">${x.an ? 'Eingeplant' : !n ? 'Noch nicht gebraucht' : x.passt === false ? 'Zu wenige Tasten für manche Räume' : dif > 0 ? euro(dif) + ' mehr als jetzt' : dif < 0 ? euro(-dif) + ' weniger als jetzt' : 'Gleicher Preis wie jetzt'}</span>
       <button class="${x.an ? '' : 'haupt'}" data-act="waehle" data-t="${t}" data-s="${esc(x.s)}" data-f="${esc(x.f || '')}" ${x.an ? 'disabled' : ''}>${x.an ? 'Gewählt' : 'Auswählen'}</button></div>`; }).join('')}</div></div>`;
 }
@@ -64,7 +64,7 @@ const INST = [
   { k: 'kasten', n: 'Zählerverteiler', e: 'Stück', o: ['Unterputz', 'Aufputz', 'Hohlwand', 'Teilversenkt'], w: 'Größe laut Zählerschrank', z: () => P.cab.items.length ? 1 : 0 },
 ];
 function instListe() {
-  return INST.map(x => { const g = P.inst[x.k] || {}, w = x.o.includes(g.w) ? g.w : x.o[0], vor = x.z(), pn = x.p?.[w]?.[0] || `inst ${x.k} ${w}`, fest = x.p?.[w]?.[1] ?? null; return { ...x, wahl: w, vor, menge: g.n ?? vor, eigenN: g.n != null, pn, name: `${x.n}: ${w}`, eur: P.preise[pn] ?? fest, eigen: P.preise[pn] != null, fest }; });
+  return INST.filter(x => !(istLox() && x.k === 'rahmen')).map(x => istLox() && x.k === 'bus' ? { ...x, n: 'Tree- und 24-V-Leitung', o: ['Loxone Tree Kabel', 'Eigenes Kabel'], p: { 'Loxone Tree Kabel': ['inst tree', 1.85] }, w: 'Annahme: 10 m je Gerät im Raum. Preis aus der 200-m-Rolle für 369 € gerechnet' } : x).map(x => { const g = P.inst[x.k] || {}, w = x.o.includes(g.w) ? g.w : x.o[0], vor = x.z(), pn = x.p?.[w]?.[0] || `inst ${x.k} ${w}`, fest = x.p?.[w]?.[1] ?? null; return { ...x, wahl: w, vor, menge: g.n ?? vor, eigenN: g.n != null, pn, name: `${x.n}: ${w}`, eur: P.preise[pn] ?? fest, eigen: P.preise[pn] != null, fest }; });
 }
 function instHtml() {
   return `<div class="feld"><h2>Installationsmaterial</h2><p class="leise">Die Mengen sind geschätzt. Du kannst Ausführung, Menge und deinen Preis ändern.</p><div class="scroll"><table><thead><tr><th>Material</th><th class="z">Menge</th><th class="z">Preis in €</th><th class="z">Summe</th></tr></thead><tbody>${instListe().map(x => `<tr><td><b style="font-weight:600">${esc(x.n)}</b><div style="display:flex;gap:8px;align-items:center">${x.p?.[x.wahl] ? foto(x.p[x.wahl][0], 48) : ''}<select id="iw-${x.k}" data-in="instWahl" data-k="${x.k}" aria-label="Ausführung ${esc(x.n)}">${x.o.map(o => opt(o, o, x.wahl)).join('')}</select></div><span class="leise">${esc(x.w)}</span></td>

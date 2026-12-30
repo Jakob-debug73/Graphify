@@ -43,7 +43,7 @@ function seiteHaus() {
   return `<div class="spalten"><section>
     <div class="leiste">${P.floors.map(f => `<button data-act="floor" data-id="${f.id}" aria-pressed="${f.id === U.floor}">${esc(f.name)}</button>`).join('')}<button data-act="floorNeu">+ Geschoss</button>
     <select id="raumneu" data-in="raumNeu" aria-label="Raum hinzufügen" style="width:auto"><option value="">+ Raum …</option>${Object.keys(RAUMTYP).map(t => `<option>${t}</option>`).join('')}<option>Leerer Raum</option></select>
-    <button class="haupt" data-act="autoplan" title="Aktoren ergänzen, Kanäle zuordnen, Gruppenadressen vergeben, Taster belegen">Automatisch planen</button></div>
+    <button class="haupt" data-act="autoplan" title="Aktoren ergänzen, Kanäle zuordnen und Taster belegen">Automatisch planen</button></div>
     <div id="planbox">${planSvg(U.floor)}</div>
     <p class="leise" style="margin-top:8px">Räume und Symbole mit der Maus oder dem Finger ziehen. Am grünen Griff lässt sich der gewählte Raum vergrößern.</p>
   </section><aside class="feld seite">${hausInfo(F, R)}</aside></div>`;
@@ -56,7 +56,7 @@ function hausInfo(F, R) {
       <label>Name<input id="pn" data-in="feld" data-art="points" data-f="name" value="${esc(p.name)}"></label>
       ${PUNKT[p.t].w ? `<label>Leistung in Watt<input id="pw" type="number" min="0" data-in="feld" data-art="points" data-f="w" value="${p.w}"></label>` : ''}
       ${p.t !== 'fen' ? `<label>Stromkreis<select id="pls" data-in="feld" data-art="points" data-f="ls"><option value="">Noch keiner</option>${ls.map(i => `<option value="${i.id}" ${p.ls === i.id ? 'selected' : ''}>${esc(teilName(i))}</option>`).join('')}</select></label>` : ''}</div>
-      <h3>Kanal</h3><p>${k ? `${esc(k.d.name)}, Kanal ${k.c} <button data-act="geh" data-tab="geraete" data-id="${k.d.id}">Öffnen</button>` : 'Noch nicht zugeordnet. „Automatisch planen“ erledigt das.'}</p>
+      <h3>Kanal</h3><p>${k ? `${esc(k.d.name)}, ${kanalName(k.c)} <button data-act="geh" data-tab="geraete" data-id="${k.d.id}">Öffnen</button>` : 'Noch nicht zugeordnet. „Automatisch planen“ erledigt das.'}</p>
       ${ga.length ? `<h3>Gruppenadressen</h3><table>${ga.map(g => `<tr><td class="adr">${esc(g.a)}</td><td>${esc(g.name)}</td></tr>`).join('')}</table>` : ''}
       <p style="margin-top:14px"><button class="weg" data-act="loePunkt" data-id="${p.id}">Löschen</button></p>`;
   }
@@ -77,7 +77,7 @@ function hausInfo(F, R) {
     ${P.floors.length > 1 ? '<button class="weg" data-act="floorWeg">Geschoss löschen</button>' : ''}`;
 }
 function raumFehlt(R) {
-  return Object.entries(RAUMTYP[R.typ]).map(([t, n]) => [t, n - (PUNKT[t] ? P.points.filter(p => p.room === R.id && p.t === t).length : P.devices.filter(d => d.room === R.id && prod(d).t === t).length)]).filter(([, n]) => n > 0);
+  return Object.entries(raumBedarf(R.typ)).map(([t, n]) => [t, n - (PUNKT[t] ? P.points.filter(p => p.room === R.id && p.t === t).length : P.devices.filter(d => d.room === R.id && prod(d).t === t).length)]).filter(([, n]) => n > 0);
 }
 
 // Ziehen im Editor

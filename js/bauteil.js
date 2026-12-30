@@ -7,6 +7,11 @@ const kurzT = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 const gehaeuse = (w, pole) => `<rect width="${w}" height="${TH}" rx="2.5" fill="url(#gGeh)" stroke="#8d9490"/><rect y="25" width="${w}" height="70" rx="2" fill="url(#gNase)" stroke="#a4aaa6"/><path d="M1 97.5h${w - 2}" stroke="#0003" stroke-width="3"/>${Array.from({ length: pole - 1 }, (_, j) => `<path d="M${(j + 1) * w / pole} 0v25M${(j + 1) * w / pole} 95v25" stroke="#a9afab"/>`).join('')}`;
 const hebel = (x, y, w, aus, f = 'url(#gHebel)') => `<rect x="${x - 2}" y="${y}" width="${w + 4}" height="26" rx="2" fill="#aeb4b0"/><rect x="${x}" y="${aus ? y + 12 : y + 2}" width="${w}" height="12" rx="2" fill="${f}" stroke="#000" stroke-opacity=".4"/><path d="M${x + 2} ${aus ? y + 16 : y + 6}h${w - 4}" stroke="#ffffff55"/>${aus !== null ? `<rect x="${x + w / 2 - 4}" y="${y + 28}" width="8" height="4" fill="${aus ? '#1f9d4d' : '#d0281c'}"/>` : ''}`;
 
+// Loxone-Gerät, schematisch gezeichnet: helles Gehäuse mit grünen Steckklemmen
+function loxFront(p, w) {
+  const n = Math.max(2, Math.floor((w - 8) / 11)), kl = y => `<rect x="3" y="${y}" width="${w - 6}" height="17" rx="1.5" fill="#4f9e2f" stroke="#2f6a18"/>` + Array.from({ length: n }, (_, j) => `<circle cx="${(3 + (j + .5) * (w - 6) / n).toFixed(1)}" cy="${y + 8.5}" r="3" fill="#dfe6da" stroke="#2f6a18"/>`).join(''), schmal = w < 80, worte = p.n.replace(/ \d+-fach| Tree$/g, '');
+  return `<rect width="${w}" height="${TH}" rx="3" fill="#f4f5f3" stroke="#8d9490"/>${kl(3)}${kl(TH - 20)}<rect x="3" y="25" width="${w - 6}" height="70" rx="2" fill="#fff" stroke="#c9cec9"/><circle cx="${w - 11}" cy="34" r="3" fill="#57b52d"/>` + (schmal ? tx(0, 0, kurzT(worte, 12), 10, `transform="translate(${w / 2 + 4} 91) rotate(-90)" font-weight="700"`) : tx(10, 60, kurzT(worte, Math.floor(w / 7.5)), 14, 'font-weight="700"') + tx(10, 78, p.ein ? `${p.ch} Relais, ${p.ein} Eingänge` : p.ch ? p.ch + (p.t === 'dim' ? ' Kanäle' : ' Relais') : TYPNAME[p.t], 11));
+}
 function bauteilBild(i, aus) {
   const te = i.dev ? breite(i) : TEIL[i.k].te, w = te * TE - 1.5, m = w / 2, nm = i.id === 'muster' ? TEIL[i.k].n : teilName(i), kl = klemmen(i), sx = (s, r, y, me) => kl.filter(q => q.s === s).map(q => schraube(q.x * te * TE - .75, y ?? (s === 'o' ? 12 : 108), r, me)).join('');
   switch (i.k) {
@@ -23,6 +28,7 @@ function bauteilBild(i, aus) {
     default: {
       const d = geraet(i.dev), p = d && prod(d); if (!p) return gehaeuse(w, 1);
       if (Object.hasOwn(REGBILD, d.prod)) { const b = REGBILD[d.prod]; return `<rect width="${w}" height="${TH}" rx="3" fill="#e9ebe9"/><svg width="${w}" height="${TH}" viewBox="${b[4]} ${b[5]} ${p.te * 48} 240" preserveAspectRatio="none"><image href="bilder/r${b[3]}.jpg" width="1920" height="1210"/></svg>`; }
+      if (p.sys === 'lox') return loxFront(p, w);
       return gehaeuse(w, 1) + tx(0, 0, kurzT(p.n, 13), 10, `transform="translate(${m + 4} 92) rotate(-90)" font-weight="700"`) + `<rect x="${w * .1}" y="102" width="${w * .36}" height="14" fill="#444c50"/><rect x="${w * .52}" y="102" width="${w * .36}" height="14" fill="#d0281c"/>`;
     }
   }
@@ -36,7 +42,7 @@ function zaehlerBild(x, y, sim) {
   const L = '#20262a';
   return `<g transform="translate(${x} ${y})"><rect x="-6" y="-14" width="12" height="16" rx="6" fill="#c9cfcc" transform="translate(110 0)"/><rect width="220" height="296" rx="12" fill="url(#gGeh)" stroke="#7d8683" stroke-width="1.5"/><rect x="12" y="12" width="196" height="196" rx="8" fill="#f7f8f6" stroke="#b1b8b4"/>
     <rect x="28" y="30" width="164" height="62" rx="4" fill="#2b3230"/><rect x="34" y="36" width="152" height="50" rx="2" fill="#b9c7a9"/><text x="110" y="69" text-anchor="middle" font-size="25" font-weight="600" fill="#15200f" data-live="zaehler">${sim ? S.kwh.toFixed(2).replace('.', ',') + ' kWh' : '0,00 kWh'}</text>
-    <text x="28" y="114" font-size="14" font-weight="700" fill="${L}">Drehstromzähler</text><text x="28" y="131" font-size="12" fill="${L}">3 × 230/400 V, 50 Hz</text><text x="28" y="147" font-size="12" fill="${L}">${sim ? 'Leistung ' + Math.round(leistung()) + ' W' : 'Bezug 1.8.0'}</text>
+    <text x="28" y="114" font-size="14" font-weight="700" fill="${L}">Drehstromzähler</text><text x="28" y="131" font-size="12" fill="${L}">3 × 230/400 V, 50 Hz</text><text x="28" y="147" font-size="12" fill="${L}">${sim ? (n => n < 0 ? 'Einspeisung ' + -n : 'Leistung ' + n)(Math.round(P.pv ? pvJetzt().netz * 1000 : leistung())) + ' W' : 'Bezug 1.8.0'}</text>
     <circle cx="172" cy="126" r="13" fill="#3a4245" stroke="#8d9490" stroke-width="3"/><circle cx="172" cy="126" r="4" fill="#111"/><circle cx="34" cy="172" r="4.5" fill="${sim && leistung() > 0 ? '#ff3b2e' : '#7a2620'}"/><text x="45" y="176" font-size="11" fill="${L}">1000 Imp/kWh</text><rect x="132" y="162" width="60" height="22" rx="2" fill="#fff" stroke="#888"/>${Array.from({ length: 17 }, (_, j) => `<rect x="${136 + j * 3.1}" y="165" width="${j % 3 ? 1.2 : 2}" height="16" fill="#111"/>`).join('')}
     <rect x="6" y="218" width="208" height="70" rx="6" fill="#dfe3e0" stroke="#9aa29e"/><circle cx="28" cy="253" r="8" fill="url(#gSchr)" stroke="#555"/><circle cx="192" cy="253" r="8" fill="url(#gSchr)" stroke="#555"/><path d="M28 261q10 16 26 10" fill="none" stroke="#a33" stroke-width="1.5"/><circle cx="56" cy="271" r="5" fill="#b9382b"/><text x="112" y="250" text-anchor="middle" font-size="11" fill="${L}">Klemmendeckel, plombiert</text></g>`;
 }

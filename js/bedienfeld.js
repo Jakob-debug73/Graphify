@@ -1,6 +1,7 @@
 // Bedienfeld in der Simulation: öffnet sich direkt neben dem angetippten Bauteil.
 const popZiel = () => U.pop && (punkt(U.pop) || geraet(U.pop));
 function bediene(p, fn, v) {
+  if (istLox()) { if (!kanalVon(p.id)) return sage(`${p.name} hat noch keinen Ausgang. „Automatisch planen“ im Haus erledigt das.`); const t = loxHand(p, fn, v); if (t) sage(t); return simAnzeige(); }
   const k = kanalVon(p.id), g = P.gas.find(g => g.ref === p.id + ':' + fn);
   if (!k || !g) return sage(`${p.name} hängt noch an keinem Aktor. „Automatisch planen“ im Haus erledigt das.`);
   if (!busEin()) return sage('Der KNX-Bus ist ohne Spannung.');
@@ -16,10 +17,10 @@ function popSteuer(p) {
   if (p.t === 'fen') return `<div class="popz"><button data-pop="fen:${id}" data-popfen="${id}"></button></div>`;
   return '';
 }
-const popRegler = d => `<label>Soll-Temperatur<output data-popsoll="${d.id}"></output><input type="range" min="15" max="26" step="0.5" value="${S.dev[d.id].soll}" data-soll="${d.id}"></label>`;
+const popRegler = d => `<label>Soll-Temperatur<output data-popsoll="${d}"></output><input type="range" min="15" max="26" step="0.5" value="${sollVon(d)}" data-soll="${d}"></label>`;
 function popZustand(o) {
   if (o.prod) {
-    const t = prod(o).t; if (!busAn(o)) return 'Ohne Busspannung'; if (!o.prog) return 'Noch nicht geladen';
+    const t = prod(o).t; if (!busAn(o)) return istLox() ? 'Ohne 24 V' : 'Ohne Busspannung'; if (!o.prog) return istLox() ? 'Noch nicht eingelernt' : 'Noch nicht geladen';
     return t === 'rtr' && o.room ? 'Im Raum ' + anzeige('9.001', S.rm[o.room].temp) : t === 'pir' ? (S.dev[o.id].an ? 'Bewegung erkannt' : 'Keine Bewegung') : t === 'taster' ? 'Bereit' : 'In Betrieb';
   }
   const r = S.pt[o.id]; if (o.t === 'fen') return r.offen ? 'Offen' : 'Geschlossen'; if (!punktEin(o)) return 'Ohne Strom';
@@ -27,13 +28,13 @@ function popZustand(o) {
 }
 function popHtml(o) {
   const r = raum(o.room); let h = '';
-  if (!o.prod) { h = popSteuer(o); if (o.t === 'heiz') { const g = P.devices.find(d => d.room === o.room && prod(d).t === 'rtr'); h = g ? popRegler(g) : '<p class="leise">In diesem Raum fehlt ein Raumregler.</p>'; } }
+  if (!o.prod) { h = popSteuer(o); if (o.t === 'heiz') { const g = reglerIm(o.room); h = g ? popRegler(g) : '<p class="leise">In diesem Raum fehlt ein Raumregler.</p>'; } }
   else {
     const t = prod(o).t, i = P.cab.items.find(i => i.dev === o.id);
-    if (t === 'taster') h = `<div class="wippe" style="grid-template-columns:repeat(${prod(o).ch > 1 ? 2 : 1},minmax(0,1fr))">${Object.keys(o.keys).map(k => `<button data-taste="${o.id}:${k}">${esc(tastenText(o, k))}</button>`).join('')}</div><p class="leise">Lang drücken dimmt oder fährt die Jalousie.</p>`;
-    else if (t === 'rtr') h = popRegler(o);
+    if (t === 'taster') h = `${wippeHtml(o)}<p class="leise">${istLox() ? 'Lang drücken dimmt. Ein zweiter Druck stoppt die Jalousie.' : 'Lang drücken dimmt oder fährt die Jalousie.'}</p>`;
+    else if (t === 'rtr') { const g = reglerIm(o.room); h = g ? popRegler(g) : ''; }
     else if (t === 'pir') h = `<div class="popz"><button data-pop="da:${o.id}" data-popda="${o.room}"></button></div>`;
-    else { const l = Object.entries(o.ch).map(([c, p]) => [c, punkt(p)]).filter(([, p]) => p); h = l.map(([c, p]) => `<div class="obj"><b>Kanal ${c}: ${esc(raum(p.room).name)}, ${esc(p.name)}</b> <span class="leise" data-popst="${p.id}"></span>${popSteuer(p)}</div>`).join(''); }
+    else { const l = Object.entries(o.ch).map(([c, p]) => [c, punkt(p)]).filter(([, p]) => p); h = l.map(([c, p]) => `<div class="obj"><b>${kanalName(c)}: ${esc(raum(p.room).name)}, ${esc(p.name)}</b> <span class="leise" data-popst="${p.id}"></span>${popSteuer(p)}</div>`).join(''); }
     if (i) h += `<p style="margin:10px 0 0"><button data-pop="strom:${i.id}" data-popstrom="${i.id}"></button></p>`;
   }
   return `<div class="popk"><h2>${esc(o.name)}</h2><button data-pop="zu" aria-label="Schließen">×</button></div><p class="leise">${r ? esc(r.name) + ', ' : ''}<b data-popst="${o.id}"></b></p>${h}`;
@@ -56,7 +57,7 @@ function popLive() {
   alle('[data-popst]', e => text(e, popZustand(punkt(e.dataset.popst) || geraet(e.dataset.popst))));
   alle('[data-popreg]', e => { const p = punkt(e.dataset.popreg.split(':')[1]), v = Math.round(p.t === 'dim' ? S.pt[p.id].wert : S.pt[p.id].pos); if (document.activeElement !== e) e.value = v; });
   alle('[data-popwert]', e => { const p = punkt(e.dataset.popwert), s = b.querySelector(`[data-popreg$=":${p.id}"]`); text(e, (document.activeElement === s ? s.value : Math.round(p.t === 'dim' ? S.pt[p.id].wert : S.pt[p.id].pos)) + ' %'); });
-  alle('[data-popsoll]', e => text(e, zahl(S.dev[e.dataset.popsoll].soll) + ' °C')); alle('[data-popfen]', e => text(e, S.pt[e.dataset.popfen].offen ? 'Fenster schließen' : 'Fenster öffnen'));
+  alle('[data-popsoll]', e => text(e, zahl(sollVon(e.dataset.popsoll)) + ' °C')); alle('[data-popfen]', e => text(e, S.pt[e.dataset.popfen].offen ? 'Fenster schließen' : 'Fenster öffnen'));
   alle('[data-popda]', e => text(e, S.person === e.dataset.popda ? 'Raum verlassen' : 'Raum betreten')); alle('[data-popstrom]', e => text(e, S.aus.has(e.dataset.popstrom) ? 'Gerät einschalten' : 'Gerät ausschalten'));
   alle('[data-pop^="sw:"]', e => { const r = S.pt[e.dataset.pop.slice(3)]; e.setAttribute('aria-pressed', (r.on ? '1' : '0') === e.dataset.w); });
 }

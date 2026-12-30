@@ -10,7 +10,7 @@ const amt = v => Math.round(v * 100) / 100;
 // Österreich: Nachzählerteil oben, drei Zählerplätze, Vorzählerteil unten. Deutschland: Zählerfeld mit Anschlussräumen und Verteilerfeld.
 const leererSchrank = land => land === 'AT' ? { bau: 'AT', nzr: 4, rows: 9, fields: [{ t: 'Z', zp: 1 }, { t: 'Z' }, { t: 'Z' }], items: [], wires: [], echt: false } : { bau: 'DE', rows: 7, fields: [{ t: 'Z', zp: 1 }, { t: 'V' }], items: [], wires: [], echt: false };
 function neuesProjekt(name = 'Neues Projekt', land = 'AT') {
-  return { v: 1, n: 1, name, land, pref: 'preis', floors: [{ id: 'f0', name: 'Erdgeschoss' }], rooms: [], points: [], devices: [], gas: [],
+  return { v: 1, sys: 'knx', alt: {}, lp: { b: [], c: [], ex: [], s: null }, pv: null, n: 1, name, land, pref: 'preis', floors: [{ id: 'f0', name: 'Erdgeschoss' }], rooms: [], points: [], devices: [], gas: [],
     hg: { ...HG }, mg: { ...MG }, cab: leererSchrank(land), serie: {}, inst: {}, preise: {}, extra: [], ord: 1 };
 }
 
@@ -133,7 +133,7 @@ function setzeKanal(d, c, pid) {
   for (const k of Object.keys(d.links)) if (k.startsWith(`c${c}.`)) delete d.links[k];
   if (!pid) return;
   for (const e of P.devices) for (const [i, p] of Object.entries(e.ch)) if (p === pid) setzeKanal(e, i, '');
-  d.ch[c] = pid; const p = punkt(pid), L = (o, fn) => verbinde(d, `c${c}.${o}`, gaFuer(pid, fn));
+  d.ch[c] = pid; if (istLox()) return; const p = punkt(pid), L = (o, fn) => verbinde(d, `c${c}.${o}`, gaFuer(pid, fn));
   if (p.t === 'licht' || p.t === 'dose') { L('sw', 'sw'); L('st', 'st'); }
   if (p.t === 'dim') ['sw', 'rel', 'val', 'st', 'stv'].forEach(f => L(f, f));
   if (p.t === 'licht' || p.t === 'dim') verbinde(d, `c${c}.sw`, gaFuer('haus', 'zl'));
@@ -156,7 +156,7 @@ const tasteZiele = f => ['um', 'ein', 'aus'].includes(f) ? ['licht', 'dim', 'dos
 // ---------- Automatisch planen ----------
 // günstigste Zusammenstellung für n Kanäle (dynamische Programmierung über die Listenpreise)
 function guenstigste(t, n, serie) {
-  const se = serie ?? P.serie?.[t] ?? '', l = Object.entries(PROD).filter(([, p]) => p.t === t && (se ? p.serie === se : !/Secure|10 A|Industrie/.test(p.serie || ''))), best = [{ eur: 0, l: [] }];
+  const se = serie ?? P.serie?.[t] ?? '', l = prodListe().filter(([, p]) => p.t === t && (se ? p.serie === se : !/Secure|10 A|Industrie/.test(p.serie || ''))), best = [{ eur: 0, l: [] }];
   for (let i = 1; i <= n; i++) {
     best[i] = null;
     for (const [pn, p] of l) { const v = best[Math.max(0, i - p.ch)], e = v.eur + preis(pn); if (!best[i] || e < best[i].eur) best[i] = { eur: e, l: [...v.l, pn] }; }
@@ -168,6 +168,7 @@ const kanalVon = pid => { for (const d of P.devices) for (const [c, p] of Object
 const bedient = pid => P.devices.some(d => Object.values(d.keys).some(k => k.p === pid)) ;
 
 function autoPlan() {
+  if (istLox()) return autoPlanLox();
   const vorher = { d: P.devices.length, g: P.gas.length };
   if (!P.devices.some(d => prod(d).t === 'psu')) neuesGeraet(stdGeraet('psu'));
   if (!P.devices.some(d => prod(d).t === 'ip')) neuesGeraet(stdGeraet('ip'));
@@ -211,7 +212,7 @@ function vorschlaege() {
   }).filter(v => v.n || v.ist.length);
 }
 function umbauen(t) {
-  P.devices.filter(d => prod(d).t === t).forEach(d => loescheGeraet(d.id)); autoPlan();
+  P.devices.filter(d => prod(d).t === t && !prod(d).ms).forEach(d => loescheGeraet(d.id)); autoPlan();
 }
 
 // ---------- Laden (Programmieren) der virtuellen Geräte ----------
@@ -274,19 +275,19 @@ function autoSchrank() {
     kreis('Jalousien ' + kurz(f.name), 'B10', hier.filter(p => p.t === 'jal'));
     for (const r of P.rooms.filter(r => r.floor === f.id)) kreis('Dosen ' + r.name, steck, hier.filter(p => p.t === 'dose' && p.room === r.id));
   }
-  kreis('Heizkreise', 'B10', ohne.filter(p => p.t === 'heiz'));
+  if (!istLox()) kreis('Heizkreise', 'B10', ohne.filter(p => p.t === 'heiz'));
   const psuOhne = P.devices.filter(d => prod(d).t === 'psu' && !P.cab.items.some(i => i.id === d.ls));
-  if (psuOhne.length) neu.push({ label: 'KNX-Bus', amp: 'B10', pts: psuOhne });
-  const ohneFi = P.cab.items.filter(i => (i.k === 'ls' || i.k === 'ls3') && !P.cab.items.some(x => x.id === i.fi));
-  let fis = P.cab.items.filter(i => i.k === 'fi'); const last = fi => P.cab.items.filter(i => i.fi === fi.id).length;
-  const soll = Math.max(2, Math.ceil((neu.length + ohneFi.length + P.cab.items.filter(i => i.fi).length) / 8));
+  if (psuOhne.length) neu.push({ label: sn('bus'), amp: 'B10', pts: psuOhne });
+  const ohneFi = P.cab.items.filter(i => (i.k === 'ls' || i.k === 'ls3') && !i.pv && !P.cab.items.some(x => x.id === i.fi));
+  let fis = P.cab.items.filter(i => i.k === 'fi' && !i.pv); const last = fi => P.cab.items.filter(i => i.fi === fi.id).length;
+  const soll = Math.max(2, Math.ceil((neu.length + ohneFi.length + P.cab.items.filter(i => i.fi && !i.pv).length) / 8));
   const plan = []; while (fis.length + plan.length < soll) plan.push([]);
   const gruppen = [...fis.map(f => ({ f, n: last(f), l: [] })), ...plan.map(() => ({ f: null, n: 0, l: [] }))];
   const leer = () => gruppen.sort((a, b) => a.n - b.n)[0];
   ohneFi.forEach(i => { const g = leer(); g.n++; g.alt = [...(g.alt || []), i]; });
   neu.forEach(k => { const g = leer(); g.n++; g.l.push(k); });
   for (const g of gruppen) {
-    if (!g.f) { g.f = rein('fi', { label: 'FI ' + (P.cab.items.filter(i => i.k === 'fi').length + 1) }); if (!g.f) continue; }
+    if (!g.f) { g.f = rein('fi', { label: 'FI ' + (P.cab.items.filter(i => i.k === 'fi' && !i.pv).length + 1) }); if (!g.f) continue; }
     (g.alt || []).forEach(i => i.fi = g.f.id);
     if (!P.cab.items.some(i => i.k === 'nkl' && i.fi === g.f.id)) rein('nkl', { label: 'N ' + teilName(g.f), fi: g.f.id });
     g.l.forEach(k => { const i = rein('ls', { label: k.label, amp: k.amp, fi: g.f.id }); if (i) k.pts.forEach(p => p.ls = i.id); });
@@ -300,7 +301,7 @@ function autoSchrank() {
     if (p) P.cab.items.push(Object.assign(i, p));
   }
 }
-function schrankNeu() { P.points.forEach(p => p.ls = ''); P.devices.forEach(d => d.ls = ''); P.cab = leererSchrank(P.land); autoSchrank(); P.cab.echt = true; autoVerdrahte(); }
+function schrankNeu() { P.points.forEach(p => p.ls = ''); P.devices.forEach(d => d.ls = ''); const pv = P.cab.items.some(i => i.pv); P.cab = leererSchrank(P.land); autoSchrank(); if (pv) pvSchrank(); P.cab.echt = true; autoVerdrahte(); }
 function schrankPlatz() {
   let ges = 0; P.cab.fields.forEach((_, f) => { for (let r = 0; r < P.cab.rows; r++) if (imNz(zone(f, r))) ges += 12; });
   const bel = P.cab.items.filter(i => imNz(zone(i.f, i.r))).reduce((s, i) => s + breite(i), 0);
@@ -310,7 +311,8 @@ function schrankPlatz() {
 // ---------- Prüfung ----------
 // s: 'f' Fehler, 'w' Warnung, 'i' Hinweis; tab: wo es behoben wird; ziel: Auswahl dort
 function pruefe() {
-  const o = [], add = (s, tab, text, ziel) => o.push({ s, tab, text, ziel });
+  const o = [], add = (s, tab, text, ziel) => o.push({ s, tab, text, ziel }), rang = { f: 0, w: 1, i: 2 }, ordnen = () => o.sort((a, b) => rang[a.s] - rang[b.s]);
+  if (istLox()) { pruefeLox(add); pruefeSchrank(add); pruefePv(add); return ordnen(); }
   const doppelt = (l, f) => { const m = {}; l.forEach(x => (m[f(x)] = m[f(x)] || []).push(x)); return Object.entries(m).filter(([, v]) => v.length > 1); };
   doppelt(P.devices, d => d.pa).forEach(([a, l]) => add('f', 'geraete', `Physikalische Adresse ${a} ist ${l.length}-mal vergeben.`, l[1].id));
   P.devices.filter(d => !paOk(d.pa)).forEach(d => add('f', 'geraete', `${d.name}: Adresse „${d.pa}“ ist ungültig.`, d.id));
@@ -327,7 +329,9 @@ function pruefe() {
   if (P.devices.length && !psu.length) add('f', 'geraete', 'Es fehlt eine KNX-Spannungsversorgung.');
   if (psu.length && tn * 10 > Math.max(...psu.map(d => prod(d).ma))) add('w', 'geraete', `${tn} Busteilnehmer brauchen bei angenommenen 10 mA je Gerät rund ${tn * 10} mA. Das ist mehr, als eine Spannungsversorgung liefert.`);
   const alt = P.devices.filter(d => !ladeStatus(d).ok); if (alt.length) add('i', 'geraete', `${mz(alt.length, 'Gerät ist', 'Geräte sind')} geändert und noch nicht in die Simulation geladen.`, alt[0].id);
-  // Schrank
+  pruefeSchrank(add); pruefePv(add); return ordnen();
+}
+function pruefeSchrank(add) {
   const it = P.cab.items, hat = k => it.some(i => i.k === k);
   offeneSchiene().forEach(d => add('w', 'schrank', `${d.name} ist noch nicht im Schrank eingebaut.`));
   if (P.points.length || it.length) {
@@ -343,8 +347,7 @@ function pruefe() {
   it.filter(i => (i.k === 'ls' || i.k === 'ls3') && !it.some(f => f.id === i.fi)).forEach(i => add('f', 'schrank', `${teilName(i)}: hängt an keinem FI-Schutzschalter.`, i.id));
   it.filter(i => i.k === 'fi' && it.filter(l => l.fi === i.id).length > 8).forEach(i => add('w', 'schrank', `${teilName(i)}: mehr als 8 Stromkreise an einem FI.`, i.id));
   it.filter(i => !passt(i, i.f, i.r, i.x)).forEach(i => add('f', 'schrank', `${teilName(i)}: sitzt an einem nicht erlaubten Platz.`, i.id));
-  const ohneLs = P.points.filter(p => PUNKT[p.t].akt !== 'bin' && !it.some(i => i.id === p.ls)); if (ohneLs.length) add('w', 'schrank', `${mz(ohneLs.length, 'Verbraucher hat', 'Verbraucher haben')} noch keinen Stromkreis, zum Beispiel ${raum(ohneLs[0].room).name}, ${ohneLs[0].name}.`);
-  const rang = { f: 0, w: 1, i: 2 }; return o.sort((a, b) => rang[a.s] - rang[b.s]);
+  const ohneLs = P.points.filter(p => PUNKT[p.t].akt !== 'bin' && !(istLox() && p.t === 'heiz') && !it.some(i => i.id === p.ls)); if (ohneLs.length) add('w', 'schrank', `${mz(ohneLs.length, 'Verbraucher hat', 'Verbraucher haben')} noch keinen Stromkreis, zum Beispiel ${raum(ohneLs[0].room).name}, ${ohneLs[0].name}.`);
 }
 
 // ---------- Material ----------
@@ -354,7 +357,8 @@ function material() {
   const s = {}; P.cab.items.filter(i => !i.dev).forEach(i => { const k = i.k + (i.amp ? ' ' + i.amp : ''); (s[k] = s[k] || { pn: k, n: 0, name: TEIL[i.k].n + (i.amp ? ' ' + i.amp : TEIL[i.k].s ? ' ' + TEIL[i.k].s : ''), eur: P.preise[k] ?? null }).n++; });
   const inst = instListe().filter(x => x.menge > 0);
   const extra = P.extra.map(x => ({ pn: x.id, n: x.n, name: x.name, her: x.her, eur: P.preise[x.id] ?? x.eur, eigen: P.preise[x.id] != null, extra: true }));
-  return { knx, extra, inst, sumI: amt(inst.reduce((a, x) => a + x.menge * (x.eur || 0), 0)), offenI: inst.filter(x => x.eur == null).length, sumE: amt(extra.reduce((a, x) => a + x.n * (x.eur || 0), 0)), offenE: extra.filter(x => x.eur == null).length, schrank: Object.values(s), sum: amt(knx.reduce((a, x) => a + x.n * x.eur, 0)), sumS: amt(Object.values(s).reduce((a, x) => a + x.n * (x.eur || 0), 0)), offen: Object.values(s).filter(x => x.eur == null).length };
+  const pv = pvMaterial();
+  return { pv, sumP: amt(pv.reduce((a, x) => a + x.n * (x.eur || 0), 0)), offenP: pv.filter(x => x.eur == null).length, knx, extra, inst, sumI: amt(inst.reduce((a, x) => a + x.menge * (x.eur || 0), 0)), offenI: inst.filter(x => x.eur == null).length, sumE: amt(extra.reduce((a, x) => a + x.n * (x.eur || 0), 0)), offenE: extra.filter(x => x.eur == null).length, schrank: Object.values(s), sum: amt(knx.reduce((a, x) => a + x.n * x.eur, 0)), sumS: amt(Object.values(s).reduce((a, x) => a + x.n * (x.eur || 0), 0)), offen: Object.values(s).filter(x => x.eur == null).length };
 }
 
 // ---------- Austausch mit der ETS ----------
@@ -388,9 +392,10 @@ function exportGeraete() {
   });
   return csv(z);
 }
+const quelleName = () => istLox() ? 'Loxone-Shop, Stand ' + LOX_STAND : PREIS_QUELLE.name;
 function exportMaterial() {
   const m = material(), zahl = v => v == null ? '' : v.toFixed(2).replace('.', ',');
-  return csv([['Menge', 'Artikel', 'Bestellnummer', 'Einzelpreis netto EUR', 'Summe netto EUR', 'Preisquelle'], ...m.knx.map(x => [x.n, x.name, x.pn, zahl(x.eur), zahl(x.n * x.eur), x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.extra.map(x => [x.n, x.name + (x.her ? ', ' + x.her : ''), x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.inst.map(x => [x.menge, `${x.name} (${x.e})`, x.pn.startsWith('inst ') ? '' : x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.menge * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.schrank.map(x => [x.n, x.name, '', zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : 'eigener Preis'])]);
+  return csv([['Menge', 'Artikel', 'Bestellnummer', 'Einzelpreis netto EUR', 'Summe netto EUR', 'Preisquelle'], ...m.knx.map(x => [x.n, x.name, x.pn, zahl(x.eur), zahl(x.n * x.eur), x.eigen ? 'eigener Preis' : quelleName()]), ...m.pv.map(x => [x.n, x.name + (x.e === 'm' ? ' (m)' : ''), '', zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : 'eigener Preis']), ...m.extra.map(x => [x.n, x.name + (x.her ? ', ' + x.her : ''), x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : /^\d{6}$/.test(x.pn) ? 'Loxone-Shop' : PREIS_QUELLE.name]), ...m.inst.map(x => [x.menge, `${x.name} (${x.e})`, x.pn.startsWith('inst ') ? '' : x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.menge * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.schrank.map(x => [x.n, x.name, '', zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : 'eigener Preis'])]);
 }
 function importXml(text) {
   const x = new DOMParser().parseFromString(text, 'application/xml');
@@ -411,8 +416,8 @@ function importXml(text) {
 const ob0 = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
 function pruefeDatei(o) {
   if (!o || o.v !== 1 || !['floors', 'rooms', 'points', 'devices', 'gas'].every(k => Array.isArray(o[k])) || !o.cab || !Array.isArray(o.cab.fields) || !Array.isArray(o.cab.items) || !o.floors.length) throw Error('Das ist keine Projektdatei dieser App.');
-  const T = (v, d = '') => v == null ? d : String(v).slice(0, 300), Z = (v, d = 0) => Number.isFinite(+v) ? +v : d, idOk = v => /^[a-z]\d+$/.test(v), ob = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
-  const p = neuesProjekt(T(o.name, 'Projekt'), o.land === 'DE' ? 'DE' : 'AT'); p.pref = o.pref === 'robust' ? 'robust' : 'preis';
+  const T = (v, d = '') => v == null ? d : String(v).slice(0, 300), Z = (v, d = 0) => Number.isFinite(+v) ? +v : d, idOk = v => /^[a-z]\d{1,9}$/.test(v), ob = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const p = neuesProjekt(T(o.name, 'Projekt'), o.land === 'DE' ? 'DE' : 'AT'); p.sys = o.sys === 'lox' ? 'lox' : 'knx'; p.pref = o.pref === 'robust' ? 'robust' : 'preis';
   if (p.pref === 'robust') p.serie.sw = 'C-Last 16 A'; p.pref = 'preis';
   for (const [k, v] of Object.entries(ob0(o.serie))) if (Object.hasOwn(TYPNAME, k)) p.serie[k] = String(v).slice(0, 80);
   for (const [k, v] of Object.entries(ob0(o.inst))) if (INST.some(x => x.k === k)) p.inst[k] = { w: String(v?.w ?? '').slice(0, 80), n: v?.n == null || !Number.isFinite(+v.n) ? null : Math.max(0, +v.n) };
@@ -428,22 +433,35 @@ function pruefeDatei(o) {
   const links = l => Object.fromEntries(Object.entries(ob(l)).filter(([k, v]) => /^[a-z0-9.]+$/.test(k) && Array.isArray(v)));
   const keys = (d, k) => { const e = {}; if (PROD[d.prod].t === 'taster') for (let i = 1; i <= PROD[d.prod].ch; i++) { const t = ob(ob(k)[i]); e[i] = { f: Object.hasOwn(TASTE, t.f) ? t.f : '-', p: Q.has(t.p) ? t.p : '' }; } return e; };
   const par = (d, q) => Object.fromEntries(Object.entries(PARAM[PROD[d.prod].t] || {}).map(([k, v]) => [k, Z(ob(q)[k], v[1])]));
-  p.devices = o.devices.filter(d => idOk(d.id) && Object.hasOwn(PROD, d.prod)).map(d => ({ id: d.id, prod: d.prod, name: T(d.name), room: R.has(d.room) ? d.room : null, pa: T(d.pa), par: par(d, d.par),
-    ch: Object.fromEntries(Object.entries(ob(d.ch)).filter(([c, q]) => +c >= 1 && +c <= PROD[d.prod].ch && Q.has(q))), keys: keys(d, d.keys),
+  p.devices = o.devices.filter(d => idOk(d.id) && Object.hasOwn(PROD, d.prod) && sysVon(PROD[d.prod]) === p.sys).map(d => ({ id: d.id, prod: d.prod, name: T(d.name), room: R.has(d.room) ? d.room : null, pa: T(d.pa), par: par(d, d.par),
+    ch: Object.fromEntries(Object.entries(ob(d.ch)).filter(([c, q]) => (+c >= 1 && +c <= PROD[d.prod].ch || +c > 100 && +c <= 100 + (PROD[d.prod].ein || 0)) && Q.has(q))), keys: keys(d, d.keys),
     links: Object.fromEntries(Object.entries(links(d.links)).map(([k, v]) => [k, v.filter(i => G.has(i))])),
     prog: d.prog && typeof d.prog === 'object' ? { pa: T(d.prog.pa), par: par(d, d.prog.par), keys: keys(d, d.prog.keys), links: Object.fromEntries(Object.entries(links(d.prog.links)).map(([k, v]) => [k, v.map(a => T(a))])) } : null, ls: T(d.ls), x: Z(d.x), y: Z(d.y) }));
   const D = new Set(p.devices.map(d => d.id));
   p.cab = { ...leererSchrank('DE'), bau: o.cab.bau === 'AT' ? 'AT' : 'DE', echt: !!o.cab.echt }; if (p.cab.bau === 'AT') { p.cab.nzr = Math.min(6, Math.max(3, Math.round(Z(o.cab.nzr, 4)))); p.cab.rows = p.cab.nzr + 5; } else p.cab.rows = Math.min(9, Math.max(7, Math.round(Z(o.cab.rows, 7)))); p.cab.fields = o.cab.fields.filter(f => ['Z', 'V', 'K'].includes(f?.t)).slice(0, 6).map(f => ({ t: f.t, ...(f.zp ? { zp: 1 } : {}), ...(f.apz ? { apz: true } : {}) })); if (!p.cab.fields.some(f => f.zp)) { const f = p.cab.fields.find(f => f.t === 'Z'); if (f) f.zp = 1; }
-  p.cab.items = o.cab.items.filter(i => idOk(i.id) && Object.hasOwn(TEIL, i.k) && (i.k === 'knx' ? D.has(i.dev) : true) && p.cab.fields[i.f]).map(i => ({ id: i.id, k: i.k, ...(i.k === 'knx' ? { dev: i.dev } : {}), f: Z(i.f), r: Math.round(Z(i.r)), x: Z(i.x), label: T(i.label), amp: T(i.amp), fi: T(i.fi) }));
+  p.cab.items = o.cab.items.filter(i => idOk(i.id) && Object.hasOwn(TEIL, i.k) && (i.k === 'knx' ? D.has(i.dev) : true) && p.cab.fields[i.f]).map(i => ({ id: i.id, k: i.k, ...(i.k === 'knx' ? { dev: i.dev } : {}), f: Z(i.f), r: Math.round(Z(i.r)), x: Z(i.x), label: T(i.label), amp: T(i.amp), fi: T(i.fi), ...(i.pv ? { pv: 1 } : {}) }));
   p.cab.wires = (Array.isArray(o.cab.wires) ? o.cab.wires : []).filter(w => idOk(w?.id) && /^[sz]\d+:[\w+-]+$/.test(w.a) && /^[sz]\d+:[\w+-]+$/.test(w.b) && ADER[w.f]).map(w => ({ id: w.id, a: w.a, b: w.b, f: w.f, q: Z(w.q, 1.5) }));
   for (const [k, v] of Object.entries(ob(o.hg))) if (/^\d+$/.test(k)) p.hg[k] = T(v); for (const [k, v] of Object.entries(ob(o.mg))) if (/^\d+\/\d$/.test(k)) p.mg[k] = T(v);
   for (const [k, v] of Object.entries(ob(o.preise))) if (v != null && Number.isFinite(+v)) p.preise[T(k)] = +v;
   p.extra = (Array.isArray(o.extra) ? o.extra : []).filter(x => x && x.id).map(x => ({ id: T(x.id), name: T(x.name), her: T(x.her), eur: x.eur == null || !Number.isFinite(+x.eur) ? null : +x.eur, n: Math.max(1, Math.round(Z(x.n, 1))) }));
   p.n = 1 + Math.max(0, ...['floors', 'rooms', 'points', 'devices', 'gas'].flatMap(k => p[k].map(x => +x.id.slice(1))), ...p.cab.items.map(i => +i.id.slice(1)), ...p.cab.wires.map(i => +i.id.slice(1)));
-  return p;
+  pruefeZusatz(o, p); return p;
 }
 
 // ---------- Beispielhaus ----------
+// Loxone-Programm, PV und den ruhenden Stand des anderen Systems übernehmen
+function pruefeZusatz(o, p) {
+  const T = (v, n = 120) => v == null ? '' : String(v).slice(0, n), idOk = v => /^[a-z]\d{1,9}$/.test(v), l = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [], zahlOk = (v, q) => v !== null && v !== '' && Number.isFinite(+v) ? +v : q, ids = [];
+  const bau = v => l(v).filter(b => idOk(b.id) && Object.hasOwn(BS, b.t)).map(b => ({ id: b.id, t: b.t, room: p.rooms.some(r => r.id === b.room) ? b.room : '', name: T(b.name), par: Object.fromEntries(Object.entries(BS[b.t].par).map(([k, q]) => [k, zahlOk(ob0(b.par)[k], q[1])])), ...(Number.isFinite(b.x) ? { x: b.x } : {}), ...(Number.isFinite(b.y) ? { y: b.y } : {}) })), leit = v => l(v).filter(c => idOk(c.id) && /^[a-z]\d+:\w+$/.test(c.a) && /^[a-z]\d+:\w+$/.test(c.b)).map(c => ({ id: c.id, a: c.a, b: c.b }));
+  const lp = ob0(o.lp), alt = P; p.lp = { b: bau(lp.b), c: leit(lp.c), ex: l(lp.ex).filter(e => /^[a-z]\d+:\w+$/.test(e.ref)).map(e => ({ s: T(e.s), ref: e.ref })), s: lp.s ? { b: bau(lp.s.b), c: leit(lp.s.c) } : null };
+  P = p; try { progPutzen(p.lp); } finally { P = alt; } ids.push(...p.lp.b, ...p.lp.c);
+  if (o.pv && typeof o.pv === 'object') {
+    const q = o.pv, v = neuePv(), nimm = (g) => Object.entries(PVF[g]).forEach(([k, d]) => v[g][k] = klemme(zahlOk(ob0(q[g])[k], v[g][k]), d[3], d[4])); ['modul', 'wr', 'sp'].forEach(nimm); v.wr.ph = +ob0(q.wr).ph === 1 ? 1 : 3; for (const k of ['kwh', 'ertrag', 'kwWb', 'kwWw']) v[k] = Math.max(0, zahlOk(q[k], v[k])); for (const k of ['strom', 'einsp']) v[k] = zahlOk(q[k], null);
+    v.fl = l(q.fl).filter(f => idOk(f.id)).slice(0, 12).map(f => ({ id: f.id, n: T(f.n), az: klemme(zahlOk(f.az, 180), 0, 359), ng: klemme(zahlOk(f.ng, 30), 0, 90), b: klemme(zahlOk(f.b, 10), 1, 60), h: klemme(zahlOk(f.h, 6), 1, 30), quer: !!f.quer, weg: (Array.isArray(f.weg) ? f.weg : []).filter(w => /^\d+_\d+$/.test(w)) })); p.pv = v; ids.push(...v.fl);
+  }
+  p.n = Math.max(p.n, 1 + Math.max(0, ...ids.map(x => +x.id.slice(1))));
+  for (const [z, a] of Object.entries(ob0(o.alt))) if (['knx', 'lox'].includes(z) && z !== p.sys && a && Array.isArray(a.devices)) try { const q = pruefeDatei({ ...o, sys: z, devices: a.devices, gas: l(a.gas), cab: a.cab, serie: a.serie, lp: a.lp, alt: {}, pv: null }); p.alt[z] = { devices: q.devices, gas: q.gas, cab: q.cab, serie: q.serie, lp: q.lp, ls: Object.fromEntries(Object.entries(ob0(a.ls)).filter(([k]) => idOk(k)).map(([k, v]) => [k, T(v)])) }; p.n = Math.max(p.n, q.n); } catch { }
+}
 function statteAus(rid, typ) {
   const s = [];
   for (const [t, n] of Object.entries(RAUMTYP[typ] || {})) for (let i = 0; i < n; i++) s.push(PUNKT[t] ? neuerPunkt(rid, t) : neuesGeraet(RAUMGERAET[t], rid));

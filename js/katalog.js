@@ -105,3 +105,4 @@ const ZONE = {
   AT: { aar: 'Nachzählerteil', nar: 'Vorzählerteil (plombiert)', apz: 'Platz für Kommunikation' }
 };
 const UST = { AT: 20, DE: 19 };
+const euro = v => v.toLocaleString('de-AT', { style: 'currency', currency: 'EUR' }), zahl = v => String(Math.round(v * 100) / 100).replace('.', ',');
