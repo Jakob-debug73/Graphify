@@ -94,3 +94,6 @@ a{color:var(--gruen)}
 .farben{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.farben button{min-height:36px;width:36px;padding:0;display:grid;place-items:center}.farben i{width:20px;height:20px;border-radius:50%;background:#f4f3ee;border:1px solid #8a928c}.farben i.sw{background:#17201b}.farben i.gl{background:linear-gradient(135deg,#fff 45%,#cfd5d1 55%,#fff)}
 @media(max-width:640px){#treffer thead{display:none}#treffer tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--linie)}#treffer td{border:0}#treffer td:first-child{grid-column:1/3}#treffer td:nth-child(2){text-align:left}}
 .legende{columns:210px;margin:0;padding-left:26px}.legende li{break-inside:avoid;padding:3px 0}.legende b{font-weight:600}
+#simpop{position:absolute;z-index:20;width:280px;max-height:min(70vh,520px);overflow:auto;background:var(--blatt);color:var(--ink);border:2px solid var(--gruen);border-radius:9px;padding:12px;box-shadow:0 10px 30px #0005}#simpop[hidden]{display:none}
+.popk{display:flex;gap:8px;align-items:flex-start}.popk h2{flex:1;margin:4px 0}.popk button{min-width:40px;padding:0;font-size:22px;line-height:1}
+.popz{display:flex;gap:6px;margin:6px 0 10px}.popz button{flex:1;min-height:46px}#simpop label{margin-top:6px}#simpop output{float:right;font-weight:600;color:var(--ink)}

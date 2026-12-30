@@ -8,6 +8,7 @@ Start: `index.html` im Browser öffnen. Es gibt keinen Build-Schritt.
 - `js/produkte.js` Produktpalette von knx.org und Preisliste, Nummern der Fotos (erzeugt)
 - `js/kabel.js` Verkabelung im Zählerschrank, `js/auswahl.js` Materialauswahl und Fotos, `js/suche.js` Bauteilsuche
 - `bilder/` Bildbögen: `m` = MDT (8 × 8 je 160 px), `k` = knx.org (10 × 10 je 96 px). Die Fotos gehören den Herstellern und sind nur für die private App.
+- `js/bedienfeld.js` Bedienfeld neben dem angetippten Bauteil in der Simulation
 - `js/plan.js`, `js/schrank.js`, `js/ansichten.js`, `js/app.js` Oberfläche
 
 Projektdatei (JSON, `v: 1`): `floors`, `rooms`, `points` (Verbraucher), `devices` (Geräte mit `par`, `ch`, `keys`, `links` und dem geladenen Abbild `prog`), `gas` (Gruppenadressen), `cab` (Zählerschrank), `preise` (eigene Preise).

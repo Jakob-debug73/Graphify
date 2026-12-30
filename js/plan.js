@@ -15,8 +15,8 @@ function symbol(o, sim) {
   if (t === 'rtr') g = '<rect class="l" x="-20" y="-20" width="40" height="40" rx="5"/><path class="o" d="M0 12v-22M-7 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/>';
   if (t === 'pir') g = '<circle class="l" r="19"/><path class="o" d="M-11 5a12 12 0 0 1 22 0M-5 9a6 6 0 0 1 10 0"/>';
   if (!g) g = '<rect class="l" x="-20" y="-20" width="40" height="40"/>';
-  const an = U.sel === o.id, na = d ? o.name : `${r.name}, ${o.name}`;
-  return `<g class="sy ${ein ? 'ein' : ''} ${an ? 'an' : ''} ${sim ? '' : 'zieh'}" data-obj="${o.id}" transform="translate(${x} ${y})"><title>${esc(na)}</title><circle r="32" fill="transparent"/>${g}</g>`;
+  const an = (sim ? U.pop : U.sel) === o.id, na = d ? o.name : `${r.name}, ${o.name}`;
+  return `<g class="sy ${ein ? 'ein' : ''} ${an ? 'an' : ''} ${sim ? '' : 'zieh'}" data-obj="${o.id}" ${sim ? 'style="cursor:pointer"' : ''} transform="translate(${x} ${y})"><title>${esc(na)}</title><circle r="32" fill="transparent"/>${g}</g>`;
 }
 const raumHell = r => { const l = P.points.filter(p => p.room === r.id && (p.t === 'licht' || p.t === 'dim') && punktEin(p)); return Math.min(1, l.reduce((s, p) => s + (p.t === 'dim' ? S.pt[p.id].wert / 100 : S.pt[p.id].on ? 1 : 0), 0)); };
 

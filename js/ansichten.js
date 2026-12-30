@@ -51,7 +51,7 @@ function seiteSim() {
   <div class="spalten"><section><div class="stock" id="stock">${stockHtml()}</div>
     <div class="feld" style="margin-top:14px"><h2>Umgebung</h2><div class="reg">${regler('zeit', 'Uhrzeit', 0, 86340, 60, uhr(S.zeit), S.zeit)}${regler('taus', 'Außentemperatur', -20, 38, 1, S.taus + ' °C', S.taus)}${regler('wind', 'Wind', 0, 25, 1, S.wind + ' m/s', S.wind)}${regler('wolken', 'Bewölkung', 0, 1, .1, Math.round(S.wolken * 100) + ' %', S.wolken)}</div></div>
     <div class="feld" style="margin-top:14px"><h2>Busmonitor</h2><div class="leiste"><select id="mga" aria-label="Gruppenadresse" style="flex:1 1 200px">${[...P.gas].sort((a, b) => gaNum(a.a) - gaNum(b.a)).map(g => opt(g.id, g.a + ' ' + g.name, U.mga)).join('')}</select><input id="mwert" type="number" aria-label="Wert" value="1" style="width:90px"><button data-act="monSende">Wert senden</button></div><div class="monitor" id="monitor">${monitorHtml()}</div></div>
-    <div class="feld" style="margin-top:14px"><h2>Zählerschrank</h2><p class="leise">Ein Bauteil antippen, um es aus- und wieder einzuschalten. Leitungen ohne Spannung sind blass.</p><div class="scroll" id="simschrank">${P.cab.items.length ? schrankSvg(true, U.simkabel !== false && P.cab.wires.length > 0) : '<p>Der Schrank ist noch leer. Bestücke ihn im Bereich Zählerschrank.</p>'}</div></div>
+    <div class="feld" style="margin-top:14px"><h2>Zählerschrank</h2><p class="leise">FI und Sicherungen antippen, um sie zu schalten. KNX-Geräte antippen, um sie zu bedienen. Leitungen ohne Spannung sind blass.</p><div class="scroll" id="simschrank">${P.cab.items.length ? schrankSvg(true, U.simkabel !== false && P.cab.wires.length > 0) : '<p>Der Schrank ist noch leer. Bestücke ihn im Bereich Zählerschrank.</p>'}</div></div>
   </section><aside class="feld seite" id="simraum">${simRaum()}</aside></div>`;
 }
 const regler = (k, n, a, b, s, t, v) => `<label>${n}<output data-live="${k}">${t}</output><input type="range" id="reg-${k}" data-regler="${k}" min="${a}" max="${b}" step="${s}" value="${v}"></label>`;
@@ -59,7 +59,7 @@ const stockHtml = () => P.floors.map(f => `<div><h3>${esc(f.name)}</h3>${planSvg
 const monitorHtml = () => S.log.length ? `<table><thead><tr><th>Zeit</th><th>Von</th><th>Adresse</th><th>Name</th><th>Wert</th></tr></thead><tbody>${S.log.slice(0, 60).map(l => `<tr class="${l.rx ? '' : 'tot'}" title="${esc(l.wer)}${l.rx ? '' : ': kein Gerät hört zu'}"><td class="adr">${uhrS(l.zeit)}</td><td class="adr">${esc(l.src)}</td><td class="adr">${esc(l.a)}</td><td>${esc(l.name)}</td><td>${esc(anzeige(l.dpt, l.v))}</td></tr>`).join('')}</tbody></table>` : '<p class="leise">Noch kein Telegramm. Drücke einen Taster.</p>';
 function tastenText(d, i) { const k = (d.prog || d).keys[i], p = punkt(k?.p); return k.f === '-' ? 'Frei' : k.f.startsWith('z') ? TASTE[k.f].replace('Zentral: ', '') : `${p ? p.name : ''} ${{ um: '', ein: 'ein', aus: 'aus', dim: '', auf: 'auf', ab: 'ab' }[k.f]}`; }
 function simRaum() {
-  const r = raum(S.person); if (!r) return '<h2>Niemand im Haus</h2><p>Tippe einen Raum im Plan an. Dann stehst du dort, der Präsenzmelder merkt es und hier erscheinen die Taster des Raums.</p>';
+  const r = raum(S.person); if (!r) return '<h2>Niemand im Haus</h2><p>Tippe eine Lampe, eine Jalousie oder einen Taster im Plan an, um sie direkt dort zu bedienen. Tippe einen Raum an, dann stehst du dort, der Präsenzmelder merkt es und hier erscheinen die Taster des Raums.</p>';
   const ds = P.devices.filter(d => d.room === r.id), t = ds.filter(d => prod(d).t === 'taster'), reg = ds.find(d => prod(d).t === 'rtr'), fe = P.points.filter(p => p.room === r.id && p.t === 'fen');
   return `<h2>${esc(r.name)}</h2>${t.map(d => `<div class="wippe" style="grid-template-columns:repeat(${prod(d).ch > 1 ? 2 : 1},minmax(0,1fr))">${Object.keys(d.keys).map(i => `<button data-taste="${d.id}:${i}">${esc(tastenText(d, i))}</button>`).join('')}</div>`).join('') || '<p class="leise">Kein Taster in diesem Raum.</p>'}
     ${t.length ? '<p class="leise">Kurz drücken schaltet oder stoppt, lang drücken dimmt oder fährt die Jalousie.</p>' : ''}
@@ -78,6 +78,7 @@ function simAnzeige() {
   $('#stock').innerHTML = stockHtml(); live('uhr', uhr(S.zeit)); live('zeit', uhr(S.zeit)); live('taus', S.taus + ' °C'); live('wind', S.wind + ' m/s'); live('wolken', Math.round(S.wolken * 100) + ' %'); live('zaehler', S.kwh.toFixed(2).replace('.', ',') + ' kWh');
   const rz = $('#reg-zeit'); if (rz && document.activeElement !== rz) rz.value = S.zeit;
   if (simNr !== S.nr) { simNr = S.nr; $('#monitor').innerHTML = monitorHtml(); }
+  popLive();
   const w = $('#simwerte'); if (w) w.innerHTML = simWerte();
   const so = $('#simsoll'); if (so) live('soll', zahl(S.dev[so.dataset.soll].soll) + ' °C');
   document.querySelectorAll('[data-fen]').forEach(b => { const p = punkt(b.dataset.fen), t = (S.pt[p.id].offen ? 'Schließen: ' : 'Öffnen: ') + p.name; if (b.textContent !== t) b.textContent = t; });

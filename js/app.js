@@ -13,7 +13,7 @@ function zeichne() {
   simAbgleich(); const fehler = pruefe().filter(x => x.s === 'f').length;
   el('reiter').innerHTML = TABS.map(([k, n]) => `<a href="#${k}" ${k === U.tab ? 'aria-current="page"' : ''}>${n}${k === 'ets' && fehler ? `<b>${fehler}</b>` : ''}</a>`).join('');
   if (document.activeElement !== el('pname')) el('pname').value = P.name; el('land').value = P.land; el('undo').disabled = !zurueck.length; el('redo').disabled = !vor.length;
-  el('main').innerHTML = TABS.find(t => t[0] === U.tab)[2](); if (U.tab === 'simulation') { simNr = -1; simAnzeige(); }
+  el('main').innerHTML = TABS.find(t => t[0] === U.tab)[2](); if (U.tab === 'simulation') { simNr = -1; simAnzeige(); if (U.pop) popZiel() ? popAuf_() : popZu(); } else popZu();
   if (fok && el(fok) && fok !== 'main') el(fok).focus({ preventScroll: true });
   const s2 = document.querySelector('.seite'); if (s2) s2.scrollTop = oben; const sw = document.querySelector('.schrankwrap'); if (sw) sw.scrollLeft = sx;
 }
@@ -142,14 +142,15 @@ document.addEventListener('pointerdown', e => {
   if (U.tab === 'haus') planZiehen(e); if (U.tab === 'schrank') schrankZiehen(e); if (U.tab !== 'simulation' || e.button > 0) return;
   const t = e.target.closest('[data-taste]');
   if (t) { const [d, i] = t.dataset.taste.split(':'), g = geraet(d); let lang = false; const u = setTimeout(() => { lang = true; taste(g, i, true); simAnzeige(); }, 400); ziehe(e, () => { }, ab => { clearTimeout(u); if (lang) taste(g, i, true, true); else if (!ab) taste(g, i); if (U.tab === 'simulation') simAnzeige(); }); return; }
-  const s = e.target.closest('[data-teil]'); if (s) { schalteTeil(s.dataset.teil); return; }
+  if (e.target.closest('#simpop')) return;
+  const s = e.target.closest('[data-teil]'); if (s) { const i = teil(s.dataset.teil); if (i?.dev) popAuf(i.dev); else { popZu(); schalteTeil(s.dataset.teil); } return; }
   if (e.pointerType === 'touch') return;             // Finger: erst beim Loslassen, damit Scrollen geht
   simTipp(e.target);
 });
-document.addEventListener('pointerup', e => { if (U.tab === 'simulation' && e.pointerType === 'touch') simTipp(e.target); });
+document.addEventListener('pointerup', e => { if (U.tab === 'simulation' && e.pointerType === 'touch' && !(e.target.isConnected && e.target.closest('#simpop'))) simTipp(document.elementFromPoint(e.clientX, e.clientY) || document.body); });
 function simTipp(z) {
-  const o = z.closest('#stock [data-obj]'), p = o && punkt(o.dataset.obj); if (p?.t === 'fen') { fenster(p.id); simAnzeige(); return; }
-  const r = z.closest('#stock [data-raum]')?.dataset.raum || (o && (p || geraet(o.dataset.obj)).room); if (r && r !== S.person) { S.person = r; el('simraum').innerHTML = simRaum(); simAnzeige(); }
+  if (z.closest('#simpop')) return; const b = z.closest('#stock [data-obj]'); if (b) return popAuf(b.dataset.obj);
+  const r = z.closest('#stock [data-raum]')?.dataset.raum; if (r && r !== S.person) { S.person = r; el('simraum').innerHTML = simRaum(); simAnzeige(); }
 }
 function schalteTeil(id) { const i = teil(id); if (!i || FEST.includes(i.k)) return; S.aus.has(id) ? S.aus.delete(id) : S.aus.add(id); S.netz = null;
   const n = i.k === 'fi' ? P.cab.items.filter(x => x.fi === id && (x.k === 'ls' || x.k === 'ls3')).length : 0; if (!i.dev) sage(`${teilName(i)} ${S.aus.has(id) ? 'ausgeschaltet' : 'eingeschaltet'}${n && S.aus.has(id) ? `. ${mz(n, 'Stromkreis ist', 'Stromkreise sind')} ohne Strom` : ''}.`);
@@ -164,7 +165,7 @@ document.addEventListener('keydown', e => {
   const feld = e.target.closest('input,select,textarea');
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !feld) { e.preventDefault(); AKT[e.shiftKey ? 'redo' : 'undo'](); return; }
   const kl = e.target.closest?.('[data-kl]')?.dataset.kl; if (kl && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (U.kl && U.kl !== kl) verbindeKlemmen(U.kl, kl); else { U.kl = kl; zeichne(); } return; }
-  const s = e.target.closest?.('[data-teil]'); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (U.tab === 'simulation') schalteTeil(s.dataset.teil); else { U.sel = s.dataset.teil; zeichne(); } }
+  const s = e.target.closest?.('[data-teil]'); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (U.tab === 'simulation') { const i = teil(s.dataset.teil); i?.dev ? popAuf(i.dev) : schalteTeil(s.dataset.teil); } else { U.sel = s.dataset.teil; zeichne(); } }
   if ((e.key === 'Delete' || e.key === 'Backspace') && !feld && U.sel) { const i = U.sel; if (U.tab === 'schrank' && U.draht && P.cab.wires.some(w => w.id === i)) AKT.drahtWeg({ id: i }); else if (U.tab === 'schrank' && teil(i)) AKT.teilWeg({ id: i }); else if (U.tab === 'haus' && punkt(i)) AKT.loePunkt({ id: i }); else if (U.tab === 'haus' && geraet(i)) AKT.loeGeraet({ id: i }); }
 });
 el('fdatei').addEventListener('change', async e => {
