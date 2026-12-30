@@ -1,7 +1,7 @@
 // Ablauf: Zustand der Oberfläche, Rückgängig, Speichern, Ereignisse.
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const el = id => document.getElementById(id);
-const TABS = [['haus', 'Haus', seiteHaus], ['geraete', 'Geräte', seiteGeraete], ['gruppenadressen', 'Gruppenadressen', seiteGa, 'knx'], ['programm', 'Programmieren', seiteProg, 'lox'], ['schrank', 'Zählerschrank', seiteSchrank], ['simulation', 'Simulation', seiteSim], ['pv', 'PV', seitePv], ['bauteilsuche', 'Bauteilsuche', seiteSuche], ['material', 'Material und Preise', seiteMaterial], ['ets', 'Prüfen und ETS', seiteEts]];
+const TABS = [['haus', 'Haus', seiteHaus], ['geraete', 'Geräte', seiteGeraete], ['gruppenadressen', 'Gruppenadressen', seiteGa, 'knx'], ['programm', 'Programmieren', seiteProg, 'lox'], ['schrank', 'Zählerschrank', seiteSchrank], ['simulation', 'Simulation', seiteSim], ['pv', 'PV', seitePv], ['bauteilsuche', 'Zählerschrank-Material', seiteSuche], ['material', 'Material und Preise', seiteMaterial], ['ets', 'Prüfen und ETS', seiteEts]];
 const tabs = () => TABS.filter(t => !t[3] || t[3] === P.sys);
 const U = { tab: 'haus', floor: 'f0', sel: '' };
 let zurueck = [], vor = [], klickSperre = false, dateiArt = 'projekt';
