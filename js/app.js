@@ -86,6 +86,8 @@ const AKT = {
   feldWeg: d => { const f = +d.f; if (P.cab.fields[f].zp) return sage('Der Zählerplatz muss bleiben.'); if (P.cab.items.some(i => i.f === f)) return sage('Dieses Feld ist noch bestückt. Räume es zuerst aus.'); if (P.cab.fields.length === 1) return sage('Ein Feld muss bleiben.'); tu(() => { P.cab.fields.splice(f, 1); P.cab.items.forEach(i => { if (i.f > f) i.f--; }); }); },
   teilWeg: d => tu(() => { P.cab.items = P.cab.items.filter(i => i.id !== d.id); [...P.points, ...P.devices].forEach(p => { if (p.ls === d.id) p.ls = ''; }); P.cab.items.forEach(i => { if (i.fi === d.id) i.fi = ''; }); S.aus.delete(d.id); U.sel = ''; }),
   lastWeg: d => tu(() => { (punkt(d.id) || geraet(d.id)).ls = ''; }),
+  wahlGruppe: d => { U.wg = d.t; zeichne(); }, wahlFarbe: d => { (U.wf = U.wf || {})[d.k] = d.f; zeichne(); },
+  waehle: d => { tu(() => waehle(d.t, d.s, d.f)); const o = offeneSchiene().length; sage(o ? `${mz(o, 'Gerät passt', 'Geräte passen')} nicht mehr in den Schrank.` : `${TYPNAME[d.t]}: ${PROD[d.s]?.n || d.s}${d.f ? ', ' + d.f : ''} gewählt.`); },
   umbauen: d => { tu(() => umbauen(d.t)); sage('Aktoren getauscht. Baue sie im Schrank neu ein und lade die Geräte.'); }, katRein: d => { tu(() => neuesGeraet(d.pn)); sage(PROD[d.pn].n + ' eingeplant.'); },
   merkTeil: d => { const t = alleTeile().find(t => pid(t) === d.id); if (!t) return; tu(() => { const m = P.extra.find(x => x.id === d.id); if (m) m.n++; else P.extra.push({ id: d.id, name: t.n, her: t.h, eur: t.eur ?? null, n: 1 }); }); sage(t.n + ' steht auf der Stückliste.'); },
   extraN: d => tu(() => { const m = P.extra.find(x => x.id === d.id); m.n += +d.d; if (m.n < 1) P.extra = P.extra.filter(x => x !== m); }), mehrTeile: () => { U.sn = (U.sn || 50) + 50; el('treffer').innerHTML = treffer(); },
@@ -112,11 +114,13 @@ const EIN = {
   ga: (v, d) => { const g = adr(U.sel); if (d.f === 'a') { v = v.trim(); if (!gaOk(v)) { sage('Eine Gruppenadresse sieht so aus: 1/0/5'); return zeichne(); } if (P.gas.some(x => x.a === v && x !== g)) { sage(v + ' ist schon vergeben.'); return zeichne(); } } if (v.trim()) tu(() => { g[d.f] = v.trim(); }); },
   gruppe: (v, d) => tu(() => { P[d.art][d.k] = v.trim(); }),
   feldNeu: v => { if (!v) return; if (P.cab.fields.length >= 6) return sage('Mehr als sechs Felder sind nicht vorgesehen.'); tu(() => P.cab.fields.push({ t: v })); },
-  ader: v => { U.ader = v; }, quer: v => { U.quer = +v || 0; }, wf: v => tu(() => { P.cab.wires.find(w => w.id === U.sel).f = v; }), wq: v => tu(() => { P.cab.wires.find(w => w.id === U.sel).q = +v; }), echt: (v, d, e) => tu(() => { P.cab.echt = e.checked; }),
+  netzart: v => { U.netzart = v; zeichne(); }, ader: v => { U.ader = v; }, quer: v => { U.quer = +v || 0; }, wf: v => tu(() => { P.cab.wires.find(w => w.id === U.sel).f = v; }), wq: v => tu(() => { P.cab.wires.find(w => w.id === U.sel).q = +v; }), echt: (v, d, e) => tu(() => { P.cab.echt = e.checked; }),
   cabRows: v => {
     if (P.cab.bau === 'AT') { const n = +v, dif = n - P.cab.nzr, ab = P.cab.nzr - 1; if (dif < 0 && P.cab.items.some(i => P.cab.fields[i.f].t === 'Z' && i.r < ab && i.r >= ab + dif)) { sage('Räume zuerst die unteren Nachzählerreihen frei.'); return zeichne(); } return tu(() => { P.cab.items.forEach(i => { if (P.cab.fields[i.f].t === 'Z' && i.r >= ab) i.r += dif; }); P.cab.nzr = n; P.cab.rows = n + 5; }); } const n = +v, alt = P.cab.rows, dif = n - alt; if (dif < 0 && P.cab.items.some(i => zone(i.f, i.r) !== 'nar' && i.r >= n)) { sage('Räume zuerst die unteren Reihen frei.'); return zeichne(); } tu(() => { P.cab.items.forEach(i => { if (zone(i.f, i.r) === 'nar') i.nar = 1; }); P.cab.rows = n; P.cab.items.forEach(i => { if (i.nar) { i.r += dif; delete i.nar; } }); }); },
   teil: (v, d) => tu(() => { P.cab.items.find(i => i.id === U.sel)[d.f] = v.trim(); }), teilLast: v => v && tu(() => { (punkt(v) || geraet(v)).ls = U.sel; }),
-  pref: v => tu(() => { P.pref = v; }), sfilter: (v, d) => { U[d.k] = v; U.sn = 50; el('treffer').innerHTML = treffer(); },
+  sfilter: (v, d) => { U[d.k] = v; U.sn = 50; el('treffer').innerHTML = treffer(); },
+  wahlRaum: v => { U.wo = v; zeichne(); }, instWahl: (v, d) => tu(() => { P.inst[d.k] = { n: P.inst[d.k]?.n ?? null, w: v }; }), instMenge: (v, d) => tu(() => { P.inst[d.k] = { w: P.inst[d.k]?.w || '', n: v === '' ? null : Math.max(0, +v) }; }),
+  fiTyp: v => v && tu(() => P.cab.items.filter(i => i.k === 'fi').forEach(i => { i.amp = '40 A / 30 mA ' + v; })), lsArt: v => v && tu(() => P.cab.items.filter(i => i.k === 'ls').forEach(i => { i.amp = i.amp.replace(/^[BC](?=\d)/, v); })),
   preis: (v, d) => tu(() => { if (v === '' || (PROD[d.pn] && +v === PROD[d.pn].eur)) delete P.preise[d.pn]; else if (+v >= 0) P.preise[d.pn] = +v; })
 };
 

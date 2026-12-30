@@ -3,11 +3,11 @@ const TE = 24, FB = 12 * TE, TH = 92; let RH = 126, FG = 18;      // im Verdraht
 function massstab(draht) { RH = draht ? 172 : 126; FG = draht ? 56 : 18; }
 const teilY = i => 30 + i.r * RH + (RH - TH) / 2;
 //          // Breite je TE, Reihenhöhe, Feldbreite, Feldabstand
-const feldX = f => 10 + FG / 2 + f * (FB + FG);
+const RAND = () => FG > 40 ? 24 : 10, feldX = f => RAND() + FG / 2 + f * (FB + FG);
 
 function schrankSvg(sim, draht) {
   massstab(draht);
-  const n = P.cab.fields.length, rows = P.cab.rows, W = 20 + n * (FB + FG), H = rows * RH + 46;
+  const n = P.cab.fields.length, rows = P.cab.rows, W = 2 * RAND() + n * (FB + FG), H = rows * RH + 46;
   let s = '';
   P.cab.fields.forEach((F, f) => {
     const x = feldX(f), kopf = F.t === 'Z' ? (P.cab.bau === 'AT' ? (F.zp ? 'Zählerplatz' : 'Reserveplatz') : 'Zählerfeld') : F.t === 'V' ? 'Verteilerfeld' : 'Kommunikationsfeld';
@@ -71,7 +71,7 @@ function seiteDraht() {
 }
 function teilInfo(i) {
   const last = P.points.filter(p => p.ls === i.id), fis = P.cab.items.filter(x => x.k === 'fi'), istLs = i.k === 'ls' || i.k === 'ls3', psus = P.devices.filter(d => prod(d).t === 'psu');
-  return `<h3>${esc(teilName(i))}</h3><div class="stapel">${i.dev ? `<p class="leise" style="margin:0">${esc(geraet(i.dev).prod)}, ${esc(geraet(i.dev).pa)}</p><button data-act="geh" data-tab="geraete" data-id="${i.dev}">Gerät öffnen</button>` : `<label>Beschriftung<input id="tl" data-in="teil" data-f="label" value="${esc(i.label)}" placeholder="${esc(TEIL[i.k].n)}"></label><label>Nennwert<input id="ta" data-in="teil" data-f="amp" value="${esc(i.amp)}" placeholder="zum Beispiel B16"></label>`}
+  return `<h3>${esc(teilName(i))}</h3><div class="stapel">${i.dev ? `${foto(geraet(i.dev).prod, 120)}<p class="leise" style="margin:0">${esc(geraet(i.dev).prod)}, ${esc(geraet(i.dev).pa)}</p><button data-act="geh" data-tab="geraete" data-id="${i.dev}">Gerät öffnen</button>` : `<label>Beschriftung<input id="tl" data-in="teil" data-f="label" value="${esc(i.label)}" placeholder="${esc(TEIL[i.k].n)}"></label><label>Nennwert<input id="ta" data-in="teil" data-f="amp" value="${esc(i.amp)}" placeholder="zum Beispiel B16"></label>`}
     ${istLs ? `<label>Hinter welchem FI<select id="tf" data-in="teil" data-f="fi"><option value="">Keiner</option>${fis.map(f => `<option value="${f.id}" ${i.fi === f.id ? 'selected' : ''}>${esc(teilName(f))}</option>`).join('')}</select></label>
       <label>Verbraucher anschließen<select id="tv" data-in="teilLast"><option value="">Auswählen …</option>${[...P.points.filter(p => p.t !== 'fen' && p.ls !== i.id), ...psus.filter(d => d.ls !== i.id)].map(p => `<option value="${p.id}">${esc(p.prod ? p.name : raum(p.room).name + ', ' + p.name)}</option>`).join('')}</select></label>
       <div>${[...last, ...psus.filter(d => d.ls === i.id)].map(p => `<span class="chip">${esc(p.prod ? p.name : raum(p.room).name + ', ' + p.name)}<button data-act="lastWeg" data-id="${p.id}" aria-label="Trennen">×</button></span>`).join('') || '<span class="leise">Noch kein Verbraucher angeschlossen.</span>'}</div>` : ''}

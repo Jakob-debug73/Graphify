@@ -155,8 +155,8 @@ const tasteZiele = f => ['um', 'ein', 'aus'].includes(f) ? ['licht', 'dim', 'dos
 
 // ---------- Automatisch planen ----------
 // günstigste Zusammenstellung für n Kanäle (dynamische Programmierung über die Listenpreise)
-function guenstigste(t, n, robust = P.pref === 'robust') {
-  const se = P.serie?.[t] || (t === 'sw' && robust ? 'C-Last 16 A' : ''), l = Object.entries(PROD).filter(([, p]) => p.t === t && (se ? p.serie === se : !/Secure|10 A|Industrie/.test(p.serie || ''))), best = [{ eur: 0, l: [] }];
+function guenstigste(t, n, serie) {
+  const se = serie ?? P.serie?.[t] ?? '', l = Object.entries(PROD).filter(([, p]) => p.t === t && (se ? p.serie === se : !/Secure|10 A|Industrie/.test(p.serie || ''))), best = [{ eur: 0, l: [] }];
   for (let i = 1; i <= n; i++) {
     best[i] = null;
     for (const [pn, p] of l) { const v = best[Math.max(0, i - p.ch)], e = v.eur + preis(pn); if (!best[i] || e < best[i].eur) best[i] = { eur: e, l: [...v.l, pn] }; }
@@ -169,8 +169,8 @@ const bedient = pid => P.devices.some(d => Object.values(d.keys).some(k => k.p =
 
 function autoPlan() {
   const vorher = { d: P.devices.length, g: P.gas.length };
-  if (!P.devices.some(d => prod(d).t === 'psu')) neuesGeraet('STC-0640.02S');
-  if (!P.devices.some(d => prod(d).t === 'ip')) neuesGeraet('SCN-IP000.03');
+  if (!P.devices.some(d => prod(d).t === 'psu')) neuesGeraet(stdGeraet('psu'));
+  if (!P.devices.some(d => prod(d).t === 'ip')) neuesGeraet(stdGeraet('ip'));
   // Kanäle
   for (const akt of ['sw', 'dim', 'jal', 'heiz', 'bin']) {
     const offen = P.points.filter(p => PUNKT[p.t].akt === akt && !kanalVon(p.id)), frei = [];
@@ -352,8 +352,9 @@ function material() {
   const m = {}; P.devices.forEach(d => m[d.prod] = (m[d.prod] || 0) + 1);
   const knx = Object.entries(m).map(([pn, n]) => ({ pn, n, name: PROD[pn].n, eur: preis(pn), eigen: P.preise[pn] != null })).sort((a, b) => b.eur * b.n - a.eur * a.n);
   const s = {}; P.cab.items.filter(i => !i.dev).forEach(i => { const k = i.k + (i.amp ? ' ' + i.amp : ''); (s[k] = s[k] || { pn: k, n: 0, name: TEIL[i.k].n + (i.amp ? ' ' + i.amp : TEIL[i.k].s ? ' ' + TEIL[i.k].s : ''), eur: P.preise[k] ?? null }).n++; });
+  const inst = instListe().filter(x => x.menge > 0);
   const extra = P.extra.map(x => ({ pn: x.id, n: x.n, name: x.name, her: x.her, eur: P.preise[x.id] ?? x.eur, eigen: P.preise[x.id] != null, extra: true }));
-  return { knx, extra, sumE: amt(extra.reduce((a, x) => a + x.n * (x.eur || 0), 0)), offenE: extra.filter(x => x.eur == null).length, schrank: Object.values(s), sum: amt(knx.reduce((a, x) => a + x.n * x.eur, 0)), sumS: amt(Object.values(s).reduce((a, x) => a + x.n * (x.eur || 0), 0)), offen: Object.values(s).filter(x => x.eur == null).length };
+  return { knx, extra, inst, sumI: amt(inst.reduce((a, x) => a + x.menge * (x.eur || 0), 0)), offenI: inst.filter(x => x.eur == null).length, sumE: amt(extra.reduce((a, x) => a + x.n * (x.eur || 0), 0)), offenE: extra.filter(x => x.eur == null).length, schrank: Object.values(s), sum: amt(knx.reduce((a, x) => a + x.n * x.eur, 0)), sumS: amt(Object.values(s).reduce((a, x) => a + x.n * (x.eur || 0), 0)), offen: Object.values(s).filter(x => x.eur == null).length };
 }
 
 // ---------- Austausch mit der ETS ----------
@@ -389,7 +390,7 @@ function exportGeraete() {
 }
 function exportMaterial() {
   const m = material(), zahl = v => v == null ? '' : v.toFixed(2).replace('.', ',');
-  return csv([['Menge', 'Artikel', 'Bestellnummer', 'Einzelpreis netto EUR', 'Summe netto EUR', 'Preisquelle'], ...m.knx.map(x => [x.n, x.name, x.pn, zahl(x.eur), zahl(x.n * x.eur), x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.extra.map(x => [x.n, x.name + (x.her ? ', ' + x.her : ''), x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.schrank.map(x => [x.n, x.name, '', zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : 'eigener Preis'])]);
+  return csv([['Menge', 'Artikel', 'Bestellnummer', 'Einzelpreis netto EUR', 'Summe netto EUR', 'Preisquelle'], ...m.knx.map(x => [x.n, x.name, x.pn, zahl(x.eur), zahl(x.n * x.eur), x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.extra.map(x => [x.n, x.name + (x.her ? ', ' + x.her : ''), x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.inst.map(x => [x.menge, `${x.name} (${x.e})`, x.pn.startsWith('inst ') ? '' : x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.menge * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.schrank.map(x => [x.n, x.name, '', zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : 'eigener Preis'])]);
 }
 function importXml(text) {
   const x = new DOMParser().parseFromString(text, 'application/xml');

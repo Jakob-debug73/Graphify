@@ -132,16 +132,17 @@ function klemmPos(t) {
 }
 function drahtPfad(w, j) {
   const a = klemmPos(w.a), b = klemmPos(w.b); if (!a || !b) return '';
-  const o1 = ((j * 7) % 13 - 6) * 2.6, o2 = ((j * 5) % 13 - 6) * 2.4, kanal = p => 30 + (p.r + (p.s === 'u' ? 1 : 0)) * RH + o1, ka = kanal(a), kb = kanal(b), n = v => v.toFixed(1);
+  const o1 = ((j * 7) % 13 - 6) * 2.6, o2 = ((j * 5) % 13 - 6) * 2.4, kanal = p => { const r = p.r + (p.s === 'u' ? 1 : 0); return 30 + r * RH + (r ? o1 : 27 + o1 * .5); }, ka = kanal(a), kb = kanal(b), n = v => v.toFixed(1);
   if (Math.abs(ka - kb) < 1) return `M${n(a.x)} ${n(a.y)}V${n(ka)}H${n(b.x)}V${n(b.y)}`;
   const mitte = (a.x + b.x) / 2; let g = 0, d = 1e9; for (let f = 0; f <= P.cab.fields.length; f++) { const x = feldX(f) - FG / 2, e = Math.abs(x - mitte) + Math.abs(x - b.x) * .5; if (e < d) { d = e; g = x; } }
   return `M${n(a.x)} ${n(a.y)}V${n(ka)}H${n(g + o2)}V${n(kb)}H${n(b.x)}V${n(b.y)}`;
 }
+const NETZE = { haupt: 'Zähler, Haupt- und Schutzleitungen', kreis: 'Stromkreise', bus: 'KNX-Bus' }, netzArt = w => ['br_', 'bs_'].includes(w.f) ? 'bus' : w.q >= 6 ? 'haupt' : 'kreis';
 function drahtSvg(sim) {
   const n = sim ? jetztNetz() : null;
   return (P.cab.wires || []).map((w, j) => {
-    const d = drahtPfad(w, j); if (!d) return ''; const dick = w.q <= 1 ? 2 : w.q < 6 ? 2.6 : 3.8, an = U.sel === w.id, tot = sim && (n.ausgeloest || !n.pot.get(w.a)?.size);
-    return `<g data-draht="${w.id}" ${tot ? 'opacity=".22"' : ''}>${sim ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="10" style="cursor:pointer"/>`}<path d="${d}" fill="none" stroke="${an ? '#ffc21a' : '#fff'}" stroke-width="${dick + (an ? 6 : 1.6)}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${ADER[w.f][1]}" stroke-width="${dick}" stroke-linejoin="round"/>${w.f === 'gg' ? `<path d="${d}" fill="none" stroke="#ffe14a" stroke-width="${dick * .55}" stroke-dasharray="7 7"/>` : ''}</g>`;
+    const d = drahtPfad(w, j); if (!d) return ''; const dick = w.q <= 1 ? 2 : w.q < 6 ? 2.6 : 3.8, an = !sim && U.sel === w.id, tot = sim && (n.ausgeloest || !n.pot.get(w.a)?.size);
+    return `<g data-draht="${w.id}" ${tot ? 'opacity=".22"' : !sim && U.netzart && !an && netzArt(w) !== U.netzart ? 'opacity=".1" pointer-events="none"' : ''}>${sim ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="10" style="cursor:pointer"/>`}<path d="${d}" fill="none" stroke="${an ? '#ffc21a' : '#fff'}" stroke-width="${dick + (an ? 6 : 1.6)}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${ADER[w.f][1]}" stroke-width="${dick}" stroke-linejoin="round"/>${w.f === 'gg' ? `<path d="${d}" fill="none" stroke="#ffe14a" stroke-width="${dick * .55}" stroke-dasharray="7 7"/>` : ''}</g>`;
   }).join('');
 }
 function klemmenSvg() {
@@ -155,6 +156,7 @@ function verbindeKlemmen(a, b) {
 function drahtPanel() {
   const w = P.cab.wires.find(x => x.id === U.sel), gr = drahtGruppen(), soll = sollDraehte(), farben = (id, val, auto) => `<select id="${id}" data-in="${id}">${auto ? '<option value="">Automatisch</option>' : ''}${Object.entries(ADER).map(([k, [n]]) => opt(k, n, val)).join('')}</select>`, quer = (id, val, auto) => `<select id="${id}" data-in="${id}">${auto ? '<option value="">Automatisch</option>' : ''}${QUER.map(q => opt(String(q), zahl(q) + ' mm²', String(val || ''))).join('')}</select>`;
   return `<h2>Verdrahten</h2><p>${U.kl ? `Start: <b>${esc(klName(U.kl))}</b>. Tippe jetzt die zweite Klemme an.` : 'Tippe eine Klemme an und dann die zweite, oder ziehe eine Leitung von Klemme zu Klemme.'}</p>
+    <label style="margin-bottom:8px">Hervorheben<select id="netzart" data-in="netzart"><option value="">Alle Leitungen</option>${Object.entries(NETZE).map(([k, n]) => opt(k, n, U.netzart)).join('')}</select></label>
     <div class="zwei"><label>Aderfarbe${farben('ader', U.ader, 1)}</label><label>Querschnitt${quer('quer', U.quer, 1)}</label></div>
     ${w ? `<h3>Gewählte Leitung</h3><p class="leise">${esc(klName(w.a))}<br>nach ${esc(klName(w.b))}</p><div class="zwei"><label>Aderfarbe${farben('wf', w.f)}</label><label>Querschnitt${quer('wq', w.q)}</label></div><p style="margin-top:8px"><button class="weg" data-act="drahtWeg" data-id="${w.id}">Leitung entfernen</button></p>` : ''}
     <h3>Schritt für Schritt</h3>${SCHRITT.map((n, i) => { const l = soll.filter(s => s.s === i), ok = l.filter(s => gr(s.a, s.b)).length; return `<div class="obj"><b>${i + 1}. ${n}</b><div style="display:flex;align-items:center;gap:8px"><span class="leise" style="flex:1">${!l.length ? 'Bauteile fehlen noch' : ok === l.length ? 'Fertig' : `${ok} von ${l.length} Verbindungen`}</span>${l.length && ok < l.length ? `<button data-act="drahtSchritt" data-s="${i}" style="min-height:34px">Zeigen und verdrahten</button>` : ''}</div></div>`; }).join('')}
