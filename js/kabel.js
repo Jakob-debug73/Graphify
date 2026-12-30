@@ -19,10 +19,10 @@ function klemmen(i) {
     case 'nkl': return v([1, 2, 3, 4, 5].map(j => ['n' + j, 'N']), 'u');
     case 'pe': return v([1, 2, 3, 4, 5, 6].map(j => ['p' + j, 'PE']), 'u');
     case 'knx': {
-      const d = geraet(i.dev), p = d && prod(d); if (!p) return []; const b = v([['+'], ['-', '−']], 'u', 0, Math.min(1, 2 / p.te));
-      if (p.t === 'psu') return [...v([['L'], ['N'], ['PE']], 'o'), ...b];
+      const d = geraet(i.dev), p = d && prod(d); if (!p) return []; const rb = Object.hasOwn(REGBILD, d.prod) ? REGBILD[d.prod] : null, b = v([['+'], ['-', '−']], 'u', 0, Math.min(1, 2 / p.te)); if (rb) { b[0].x = rb[0]; b[1].x = rb[1]; } const gr = rb?.[2] || [.04, .96];
+      if (p.t === 'psu') return [...v([['L'], ['N'], ['PE']], 'o', ...gr), ...b];
       if (p.t === 'ip' || p.t === 'bin' || p.t === 'wetter') return b;
-      return [...Array.from({ length: p.ch }, (_, j) => j + 1).filter(c => d.ch[c]).map(c => ({ k: 'L' + c, n: 'L' + c, s: 'o', x: (c - .5) / p.ch })), ...b];
+      return [...Array.from({ length: p.ch }, (_, j) => j + 1).filter(c => d.ch[c]).map(c => ({ k: 'L' + c, n: 'L' + c, s: 'o', x: gr[0] + (gr[1] - gr[0]) * (c - .5) / p.ch })), ...b];
     }
     default: return [];
   }
@@ -128,7 +128,7 @@ function pruefeDraht(add) {
 function klemmPos(t) {
   const x = klemme_(t); if (!x) return null; const { i, q } = x;
   if (i.id === 'z0') { const f = zaehlerFeld(), r = zfReihen(); if (!r.length) return null; return { x: feldX(f) + 30 + q.x * (FB - 60), y: 30 + (r.at(-1) + 1) * RH - 26, s: 'u', r: r.at(-1), f }; }
-  return { x: feldX(i.f) + i.x * TE + q.x * breite(i) * TE, y: teilY(i) + (q.s === 'u' ? TH : 0), s: q.s, r: i.r, f: i.f };
+  return { x: feldX(i.f) + i.x * TE + q.x * breite(i) * TE, y: teilY(i) + (q.s === 'u' ? TH - 12 : 12), s: q.s, r: i.r, f: i.f };
 }
 function drahtPfad(w, j) {
   const a = klemmPos(w.a), b = klemmPos(w.b); if (!a || !b) return '';
@@ -147,7 +147,7 @@ function drahtSvg(sim) {
 }
 function klemmenSvg() {
   const l = [...P.cab.items, ...(zaehlerFeld() >= 0 ? [pseudoZaehler()] : [])], belegt = new Set((P.cab.wires || []).flatMap(w => [w.a, w.b]));
-  return l.flatMap(i => klemmen(i).map(q => { const t = `${i.id}:${q.k}`, p = klemmPos(t); if (!p) return ''; return `<g data-kl="${t}" tabindex="0" role="button" aria-label="${esc(klName(t))}" style="cursor:crosshair"><title>${esc(klName(t))}</title><circle cx="${p.x}" cy="${p.y}" r="10" fill="transparent"/><circle cx="${p.x}" cy="${p.y}" r="${U.kl === t ? 7 : 4.6}" fill="${U.kl === t ? '#ffc21a' : belegt.has(t) ? '#c9a227' : '#fff'}" stroke="#17201b" stroke-width="1.6"/></g>`; })).join('');
+  return l.flatMap(i => klemmen(i).map(q => { const t = `${i.id}:${q.k}`, p = klemmPos(t); if (!p) return ''; return `<g data-kl="${t}" tabindex="0" role="button" aria-label="${esc(klName(t))}" style="cursor:crosshair"><title>${esc(klName(t))}</title><circle cx="${p.x}" cy="${p.y}" r="${['+', '-'].includes(q.k) ? 7 : 10}" fill="transparent"/><circle cx="${p.x}" cy="${p.y}" r="${U.kl === t ? 7 : 4.6}" fill="${U.kl === t ? '#ffc21a' : belegt.has(t) ? '#c9a227' : '#fff'}" stroke="#17201b" stroke-width="1.6"/></g>`; })).join('');
 }
 function verbindeKlemmen(a, b) {
   if (a === b) return; if (P.cab.wires.some(w => (w.a === a && w.b === b) || (w.a === b && w.b === a))) { sage('Diese Verbindung gibt es schon.'); return; }

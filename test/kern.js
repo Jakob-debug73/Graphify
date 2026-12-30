@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');const D=require('path').join(__dirname,'../js/');
-const src=['katalog','mdt','produkte','modell','kabel','auswahl','sim'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n');
+const src=['katalog','mdt','produkte','modell','regbild','kabel','auswahl','sim'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n');
 const ctx={console,setTimeout};vm.createContext(ctx);
 vm.runInContext(src+';this.X={beispiel,pruefe,simNeu,schritt,simLauf,taste,fenster,exportXml,material,guenstigste,pruefeDatei,schrankPlatz,autoPlan,autoSchrank,ladeStatus,lade,simAbgleich,setzeTaste,loeschePunkt,loescheRaum,sendeHand,kanalVon,exportGeraete,get P(){return P},get S(){return S},set P(v){P=v},prod,busEin}',ctx);
 const X=ctx.X;X.beispiel();const P=X.P;

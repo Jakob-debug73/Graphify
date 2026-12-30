@@ -8,6 +8,7 @@ let zurueck = [], vor = [], klickSperre = false, dateiArt = 'projekt';
 
 // ---------- Zeichnen ----------
 function zeichne() {
+  ladeFronten();
   const fok = document.activeElement?.id, seite = document.querySelector('.seite'), oben = seite?.scrollTop || 0, sx = document.querySelector('.schrankwrap')?.scrollLeft || 0;
   simAbgleich(); const fehler = pruefe().filter(x => x.s === 'f').length;
   el('reiter').innerHTML = TABS.map(([k, n]) => `<a href="#${k}" ${k === U.tab ? 'aria-current="page"' : ''}>${n}${k === 'ets' && fehler ? `<b>${fehler}</b>` : ''}</a>`).join('');
