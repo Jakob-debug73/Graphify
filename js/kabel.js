@@ -139,9 +139,9 @@ function drahtPfad(w, j) {
 }
 const NETZE = { haupt: 'Zähler, Haupt- und Schutzleitungen', kreis: 'Stromkreise', bus: 'KNX-Bus' }, netzArt = w => ['br_', 'bs_'].includes(w.f) ? 'bus' : w.q >= 6 ? 'haupt' : 'kreis';
 function drahtSvg(sim) {
-  const n = sim ? jetztNetz() : null;
+  const zeigeTot = sim || S.aus.size > 0, n = zeigeTot ? jetztNetz() : null;
   return (P.cab.wires || []).map((w, j) => {
-    const d = drahtPfad(w, j); if (!d) return ''; const dick = w.q <= 1 ? 2 : w.q < 6 ? 2.6 : 3.8, an = !sim && U.sel === w.id, tot = sim && (n.ausgeloest || !n.pot.get(w.a)?.size);
+    const d = drahtPfad(w, j); if (!d) return ''; const dick = w.q <= 1 ? 2 : w.q < 6 ? 2.6 : 3.8, an = !sim && U.sel === w.id, tot = zeigeTot && (n.ausgeloest || !n.pot.get(w.a)?.size);
     return `<g data-draht="${w.id}" ${tot ? 'opacity=".22"' : !sim && U.netzart && !an && netzArt(w) !== U.netzart ? 'opacity=".1" pointer-events="none"' : ''}>${sim ? '' : `<path d="${d}" fill="none" stroke="transparent" stroke-width="10" style="cursor:pointer"/>`}<path d="${d}" fill="none" stroke="${an ? '#ffc21a' : '#fff'}" stroke-width="${dick + (an ? 6 : 1.6)}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${ADER[w.f][1]}" stroke-width="${dick}" stroke-linejoin="round"/>${w.f === 'gg' ? `<path d="${d}" fill="none" stroke="#ffe14a" stroke-width="${dick * .55}" stroke-dasharray="7 7"/>` : ''}</g>`;
   }).join('');
 }

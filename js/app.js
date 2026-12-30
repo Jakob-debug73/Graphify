@@ -77,6 +77,7 @@ const AKT = {
   gaWeg: () => { const n = P.gas.length; tu(() => { const s = new Set(P.devices.flatMap(d => objekte(d).flatMap(o => d.links[o.k] || []))); loescheGa(g => !s.has(g.id)); }); sage(`${n - P.gas.length} unbenutzte Adressen gelöscht.`); },
   autoSchrank: () => { tu(() => { autoSchrank(); if (P.cab.echt) autoVerdrahte(); }); const o = offeneSchiene().length; sage(o ? `${mz(o, 'Gerät passt', 'Geräte passen')} nicht mehr in den Schrank.` : 'Schrank bestückt und Stromkreise verteilt.'); },
   schrankLeer: () => tu(() => { P.cab.items = []; P.cab.wires = []; P.points.forEach(p => p.ls = ''); P.devices.forEach(d => d.ls = ''); U.sel = ''; }),
+  schalte: d => schalteTeil(d.id), alleEin: () => { P.cab.items.forEach(i => S.aus.delete(i.id)); S.netz = null; zeichne(); sage('Alles eingeschaltet.'); },
   cabModus: d => { U.draht = d.m; U.kl = ''; U.sel = ''; zeichne(); },
   schrankNeu: () => { tu(() => schrankNeu()); sage('Der Schrank ist neu aufgebaut und bestückt.'); },
   drahtAuto: () => { const n = tu(() => { P.cab.echt = true; return autoVerdrahte(); }); sage(n ? mz(n, 'Leitung', 'Leitungen') + ' ergänzt.' : 'Es ist schon alles verdrahtet.'); },
@@ -150,7 +151,9 @@ function simTipp(z) {
   const o = z.closest('#stock [data-obj]'), p = o && punkt(o.dataset.obj); if (p?.t === 'fen') { fenster(p.id); simAnzeige(); return; }
   const r = z.closest('#stock [data-raum]')?.dataset.raum || (o && (p || geraet(o.dataset.obj)).room); if (r && r !== S.person) { S.person = r; el('simraum').innerHTML = simRaum(); simAnzeige(); }
 }
-function schalteTeil(id) { const i = teil(id); if (!i || FEST.includes(i.k)) return; S.aus.has(id) ? S.aus.delete(id) : S.aus.add(id); S.netz = null; el('simschrank').innerHTML = schrankSvg(true, P.cab.wires.length > 0); simAnzeige(); }
+function schalteTeil(id) { const i = teil(id); if (!i || FEST.includes(i.k)) return; S.aus.has(id) ? S.aus.delete(id) : S.aus.add(id); S.netz = null;
+  const n = i.k === 'fi' ? P.cab.items.filter(x => x.fi === id && (x.k === 'ls' || x.k === 'ls3')).length : 0; if (!i.dev) sage(`${teilName(i)} ${S.aus.has(id) ? 'ausgeschaltet' : 'eingeschaltet'}${n && S.aus.has(id) ? `. ${mz(n, 'Stromkreis ist', 'Stromkreise sind')} ohne Strom` : ''}.`);
+  if (U.tab !== 'simulation') return zeichne(); el('simschrank').innerHTML = schrankSvg(true, P.cab.wires.length > 0); simAnzeige(); }
 document.addEventListener('change', e => { const d = e.target.dataset; if (e.target.id === 'pname') { const v = e.target.value.trim(); if (v) tu(() => { P.name = v; }); return; } if (d.in) EIN[d.in](e.target.value, d, e.target); });
 document.addEventListener('input', e => {
   const d = e.target.dataset; if (d.liveIn) { U[d.liveIn] = e.target.value; clearTimeout(U.lt); U.lt = setTimeout(zeichne, 200); }

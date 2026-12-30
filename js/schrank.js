@@ -32,11 +32,12 @@ s += zaehlerBild(x + 34, y + Math.max(24, (h - 62 - 296) / 2), sim); }
   if (!draht) s += str; else s += drahtSvg(sim) + str + (sim ? '' : klemmenSvg() + '<path id="ziehdraht" fill="none" stroke="#ffc21a" stroke-width="4" pointer-events="none"/>');
   return `<svg class="schrank ${draht ? 'hell' : ''}" id="schrank" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Zählerschrank">${VERLAUF}${s}</svg>`;
 }
+const SCHALTER = ['ls', 'ls3', 'fi', 'hs', 'vor'];   // mit Hebel oder Schraubkappe
 const FEST = ['spd', 'kl', 'hlk', 'nkl', 'pe'];   // ohne Schalter
 function teilSvg(i, sim, draht) {
-  const w = breite(i) * TE - 1.5, x = feldX(i.f) + i.x * TE + .75, y = teilY(i), t = TEIL[i.k], aus = sim && S.aus.has(i.id), schalt = !FEST.includes(i.k), nm = teilName(i), d = i.dev && geraet(i.dev);
+  const w = breite(i) * TE - 1.5, x = feldX(i.f) + i.x * TE + .75, y = teilY(i), t = TEIL[i.k], aus = !!S?.aus.has(i.id), schalt = !FEST.includes(i.k), nm = teilName(i), d = i.dev && geraet(i.dev);
   return `<g class="t ${U.sel === i.id ? 'an' : ''} ${aus ? 'aus' : ''}" data-teil="${i.id}" tabindex="0" role="button" aria-label="${esc(nm + (i.amp ? ' ' + i.amp : '') + (sim && schalt ? (aus ? ', aus' : ', ein') : ''))}" transform="translate(${x} ${y})"><title>${esc(nm + (i.amp ? ', ' + i.amp : ''))}</title>
-    <rect class="rahmen" x="-2" y="-2" width="${w + 4}" height="${TH + 4}" rx="4" fill="none"/>${bauteilBild(i, aus)}
+    <rect class="rahmen" x="-2" y="-2" width="${w + 4}" height="${TH + 4}" rx="4" fill="none"/>${bauteilBild(i, aus)}${SCHALTER.includes(i.k) ? `<rect data-hebel="${i.id}" y="34" width="${w}" height="44" fill="transparent" style="cursor:pointer"><title>${esc(nm)} ${aus ? 'einschalten' : 'ausschalten'}</title></rect>` : ''}
     ${d ? `<g><circle cx="${w - 9}" cy="${TH - 10}" r="4.5" stroke="#fff" stroke-width="1.5" fill="${sim ? (busAn(d) && !aus ? '#17a35b' : '#b3261e') : '#9aa59e'}"/></g>` : ''}</g>`;
 }
 // Stromkreise fortlaufend nummerieren, die Legende steht unter dem Schrank
@@ -66,7 +67,7 @@ function seiteSchrank() {
     <h3>Bauteile</h3><p class="leise">In den Schrank ziehen oder antippen.</p><div class="stapel teile">${Object.entries(TEIL).filter(([k]) => k !== 'knx').map(([k, t]) => `<button data-neu="${k}">${bauteilMini(k)}<span>${t.n}</span><span class="leise">${zahl(t.te)} TE</span></button>`).join('')}</div>
   </aside></div>`;
 }
-const umschalter = () => `<div class="leiste"><button data-act="cabModus" data-m="" aria-pressed="${!U.draht}">Bauteile bestücken</button><button data-act="cabModus" data-m="1" aria-pressed="${!!U.draht}">Verkabelung</button></div>`;
+const umschalter = () => { const n = P.cab.items.filter(i => S.aus.has(i.id)).length; return `<div class="leiste"><button data-act="cabModus" data-m="" aria-pressed="${!U.draht}">Bauteile bestücken</button><button data-act="cabModus" data-m="1" aria-pressed="${!!U.draht}">Verkabelung</button>${n ? `<button data-act="alleEin">${mz(n, 'Schalter ist aus', 'Schalter sind aus')}, alle einschalten</button>` : '<span class="leise">FI und Sicherungen am Hebel antippen, um sie zu schalten.</span>'}</div>`; };
 function seiteDraht() {
   const m = []; pruefeDraht((s, t, x) => m.push([s, x])); const f = m.filter(x => x[0] === 'f');
   return `<div class="hinweis">Nur zum Planen und Üben. Den echten Zählerkasten darf nur eine befugte Elektrofachkraft verdrahten.</div><div class="spalten"><section>${umschalter()}
@@ -76,13 +77,14 @@ function seiteDraht() {
 }
 function teilInfo(i) {
   const last = P.points.filter(p => p.ls === i.id), fis = P.cab.items.filter(x => x.k === 'fi'), istLs = i.k === 'ls' || i.k === 'ls3', psus = P.devices.filter(d => prod(d).t === 'psu');
-  return `<h3>${esc(teilName(i))}</h3><div class="stapel">${i.dev ? `${foto(geraet(i.dev).prod, 120)}<p class="leise" style="margin:0">${esc(geraet(i.dev).prod)}, ${esc(geraet(i.dev).pa)}</p><button data-act="geh" data-tab="geraete" data-id="${i.dev}">Gerät öffnen</button>` : `<label>Beschriftung<input id="tl" data-in="teil" data-f="label" value="${esc(i.label)}" placeholder="${esc(TEIL[i.k].n)}"></label><label>Nennwert<input id="ta" data-in="teil" data-f="amp" value="${esc(i.amp)}" placeholder="zum Beispiel B16"></label>`}
+  return `<h3>${esc(teilName(i))}</h3><div class="stapel">${SCHALTER.includes(i.k) ? `<button class="haupt" data-act="schalte" data-id="${i.id}">${S.aus.has(i.id) ? 'Einschalten' : 'Ausschalten'}</button>` : ''}${i.dev ? `${foto(geraet(i.dev).prod, 120)}<p class="leise" style="margin:0">${esc(geraet(i.dev).prod)}, ${esc(geraet(i.dev).pa)}</p><button data-act="geh" data-tab="geraete" data-id="${i.dev}">Gerät öffnen</button>` : `<label>Beschriftung<input id="tl" data-in="teil" data-f="label" value="${esc(i.label)}" placeholder="${esc(TEIL[i.k].n)}"></label><label>Nennwert<input id="ta" data-in="teil" data-f="amp" value="${esc(i.amp)}" placeholder="zum Beispiel B16"></label>`}
     ${istLs ? `<label>Hinter welchem FI<select id="tf" data-in="teil" data-f="fi"><option value="">Keiner</option>${fis.map(f => `<option value="${f.id}" ${i.fi === f.id ? 'selected' : ''}>${esc(teilName(f))}</option>`).join('')}</select></label>
       <label>Verbraucher anschließen<select id="tv" data-in="teilLast"><option value="">Auswählen …</option>${[...P.points.filter(p => p.t !== 'fen' && p.ls !== i.id), ...psus.filter(d => d.ls !== i.id)].map(p => `<option value="${p.id}">${esc(p.prod ? p.name : raum(p.room).name + ', ' + p.name)}</option>`).join('')}</select></label>
       <div>${[...last, ...psus.filter(d => d.ls === i.id)].map(p => `<span class="chip">${esc(p.prod ? p.name : raum(p.room).name + ', ' + p.name)}<button data-act="lastWeg" data-id="${p.id}" aria-label="Trennen">×</button></span>`).join('') || '<span class="leise">Noch kein Verbraucher angeschlossen.</span>'}</div>` : ''}
     <button class="weg" data-act="teilWeg" data-id="${i.id}">Aus dem Schrank nehmen</button></div>`;
 }
 function drahtZiehen(e) {
+  const hb = e.target.closest('#main [data-hebel]'); if (hb && !U.kl) { schalteTeil(hb.dataset.hebel); return true; }
   const k = e.target.closest('#main [data-kl]'), w = e.target.closest('#main [data-draht]');
   if (!k) { if (w) { U.sel = w.dataset.draht; U.kl = ''; zeichne(); return true; } if (e.target.closest('#schrank') && (U.kl || U.sel)) { U.kl = ''; U.sel = ''; zeichne(); } return false; }
   const t = k.dataset.kl; if (U.kl && U.kl !== t) { verbindeKlemmen(U.kl, t); return true; }
@@ -111,7 +113,7 @@ function schrankZiehen(e) {
     geist.style.left = (ort ? b.left + feldX(ort.f) + ort.x * TE : ev.clientX - dx) + 'px'; geist.style.top = (ort ? b.top + 30 + ort.r * RH + RH / 2 - 20 : ev.clientY - 20) + 'px';
   }, abbruch => {
     geist?.remove(); if (abbruch) return;
-    if (!bewegt) { if (alt) { U.sel = alt.id; zeichne(); } return; }
+    if (!bewegt) { if (alt) { U.sel = alt.id; if (e.target.closest('[data-hebel]')) schalteTeil(alt.id); else zeichne(); } return; }
     klickSperre = true; setTimeout(() => klickSperre = false, 50);
     if (!ort) { if (alt) sage('Zum Entfernen das Bauteil antippen und „Aus dem Schrank nehmen“ wählen.'); return; }
     if (!passt(i, ort.f, ort.r, ort.x)) { sage(erlaubt(i.k, zone(ort.f, ort.r)) ? 'Dort ist kein Platz frei.' : `${TEIL[i.k].n} darf in diesem Bereich nicht sitzen.`); return; }
