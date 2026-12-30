@@ -12,7 +12,7 @@ function alleTeile() {
   return teileCache = l;
 }
 const bildNr = id => PROD[id] ? 0 : alleTeile().find(t => pid(t) === id)?.b || 0;
-const hatFoto = t => !!(t.b || BILD_MDT[t.nr]);
+const hatFoto = t => !!(t.b || BILD_MDT[t.nr] || BILD_LOX[t.nr]);
 const teilPreis = t => P.preise[pid(t)] ?? t.eur;
 const sucheSys = () => U.ss || P.sys;
 function findeTeile() {

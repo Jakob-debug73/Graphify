@@ -1,9 +1,9 @@
 // Material auswählen: Baureihen und Farben je Gerätegruppe mit Foto und Preis, dazu Installationsmaterial. Auch die Produktfotos.
 function foto(nr, px = 64, idx = 0, name = '') {
-  const m = nr && BILD_MDT[nr], n = m ? 8 : 10, i = (m || idx) - 1;
+  const lx = nr && BILD_LOX[nr], m = lx || nr && BILD_MDT[nr], n = m ? 8 : 10, i = (m || idx) - 1;
   if (i < 0) return `<span class="foto leer" style="width:${px}px;height:${px}px">Kein Foto</span>`;
   const j = i % (n * n);
-  return `<span class="foto" role="img" aria-label="${esc('Foto ' + (name || nr || ''))}" ${m && BILD_AEHNLICH.has(nr) ? 'title="Foto zeigt eine ähnliche Ausführung"' : ''} style="width:${px}px;height:${px}px;background-image:url(bilder/${m ? 'm' : 'k'}${Math.floor(i / (n * n))}.jpg);background-size:${n * px}px;background-position:-${j % n * px}px -${Math.floor(j / n) * px}px"></span>`;
+  return `<span class="foto" role="img" aria-label="${esc('Foto ' + (name || nr || ''))}" ${m && (BILD_AEHNLICH.has(nr) || BILD_LOX_AEHNLICH.has(nr)) ? 'title="Foto zeigt eine ähnliche Ausführung"' : ''} style="width:${px}px;height:${px}px;background-image:url(bilder/${lx ? 'l' : m ? 'm' : 'k'}${Math.floor(i / (n * n))}.jpg);background-size:${n * px}px;background-position:-${j % n * px}px -${Math.floor(j / n) * px}px"></span>`;
 }
 
 // ---------- KNX-Geräte ----------
