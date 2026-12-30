@@ -11,7 +11,7 @@ const amt = v => Math.round(v * 100) / 100;
 const leererSchrank = land => land === 'AT' ? { bau: 'AT', nzr: 4, rows: 9, fields: [{ t: 'Z', zp: 1 }, { t: 'Z' }, { t: 'Z' }], items: [], wires: [], echt: false } : { bau: 'DE', rows: 7, fields: [{ t: 'Z', zp: 1 }, { t: 'V' }], items: [], wires: [], echt: false };
 function neuesProjekt(name = 'Neues Projekt', land = 'AT') {
   return { v: 1, sys: 'knx', alt: {}, lp: { b: [], c: [], ex: [], s: null }, pv: null, n: 1, name, land, pref: 'preis', floors: [{ id: 'f0', name: 'Erdgeschoss' }], rooms: [], points: [], devices: [], gas: [],
-    hg: { ...HG }, mg: { ...MG }, cab: leererSchrank(land), serie: {}, inst: {}, preise: {}, extra: [], ord: 1 };
+    hg: { ...HG }, mg: { ...MG }, cab: leererSchrank(land), serie: {}, inst: {}, preise: {}, extra: [], eigen: [], ord: 1 };
 }
 
 // ---------- Kommunikationsobjekte ----------
@@ -354,7 +354,7 @@ function pruefeSchrank(add) {
 function material() {
   const m = {}; P.devices.forEach(d => m[d.prod] = (m[d.prod] || 0) + 1);
   const knx = Object.entries(m).map(([pn, n]) => ({ pn, n, name: PROD[pn].n, eur: preis(pn), eigen: P.preise[pn] != null })).sort((a, b) => b.eur * b.n - a.eur * a.n);
-  const s = {}; P.cab.items.filter(i => !i.dev).forEach(i => { const k = i.k + (i.amp ? ' ' + i.amp : ''); (s[k] = s[k] || { pn: k, n: 0, name: TEIL[i.k].n + (i.amp ? ' ' + i.amp : TEIL[i.k].s ? ' ' + TEIL[i.k].s : ''), eur: P.preise[k] ?? null }).n++; });
+  const s = {}; P.cab.items.filter(i => !i.dev).forEach(i => { const t = markenTeil(i), k = t ? t.id : i.k + (i.amp ? ' ' + i.amp : ''); (s[k] = s[k] || { pn: k, n: 0, name: t ? t.n : TEIL[i.k].n + (i.amp ? ' ' + i.amp : TEIL[i.k].s ? ' ' + TEIL[i.k].s : ''), ...(t ? { marke: [t.h, t.nr].filter(Boolean).join(', ') } : {}), eur: t ? teilPreisId(k) : P.preise[k] ?? null, eigen: !!t && P.preise[k] != null }).n++; });
   const inst = instListe().filter(x => x.menge > 0);
   const extra = P.extra.map(x => ({ pn: x.id, n: x.n, name: x.name, her: x.her, eur: P.preise[x.id] ?? x.eur, eigen: P.preise[x.id] != null, extra: true }));
   const pv = pvMaterial();
@@ -395,7 +395,7 @@ function exportGeraete() {
 const quelleName = () => istLox() ? 'Loxone-Shop, Stand ' + LOX_STAND : PREIS_QUELLE.name;
 function exportMaterial() {
   const m = material(), zahl = v => v == null ? '' : v.toFixed(2).replace('.', ',');
-  return csv([['Menge', 'Artikel', 'Bestellnummer', 'Einzelpreis netto EUR', 'Summe netto EUR', 'Preisquelle'], ...m.knx.map(x => [x.n, x.name, x.pn, zahl(x.eur), zahl(x.n * x.eur), x.eigen ? 'eigener Preis' : quelleName()]), ...m.pv.map(x => [x.n, x.name + (x.e === 'm' ? ' (m)' : ''), '', zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : 'eigener Preis']), ...m.extra.map(x => [x.n, x.name + (x.her ? ', ' + x.her : ''), x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : /^\d{6}$/.test(x.pn) ? 'Loxone-Shop' : PREIS_QUELLE.name]), ...m.inst.map(x => [x.menge, `${x.name} (${x.e})`, x.pn.startsWith('inst ') ? '' : x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.menge * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.schrank.map(x => [x.n, x.name, '', zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : 'eigener Preis'])]);
+  return csv([['Menge', 'Artikel', 'Bestellnummer', 'Einzelpreis netto EUR', 'Summe netto EUR', 'Preisquelle'], ...m.knx.map(x => [x.n, x.name, x.pn, zahl(x.eur), zahl(x.n * x.eur), x.eigen ? 'eigener Preis' : quelleName()]), ...m.pv.map(x => [x.n, x.name + (x.e === 'm' ? ' (m)' : ''), '', zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : 'eigener Preis']), ...m.extra.map(x => [x.n, x.name + (x.her ? ', ' + x.her : ''), normTeil(x.pn)?.nr ?? x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : normTeil(x.pn) ? normQuelle(x.pn) : /^\d{6}$/.test(x.pn) ? 'Loxone-Shop' : PREIS_QUELLE.name]), ...m.inst.map(x => [x.menge, `${x.name} (${x.e})`, x.pn.startsWith('inst ') ? '' : x.pn, zahl(x.eur), x.eur == null ? '' : zahl(x.menge * x.eur), x.eur == null ? 'offen' : x.eigen ? 'eigener Preis' : PREIS_QUELLE.name]), ...m.schrank.map(x => [x.n, x.name, x.marke || '', zahl(x.eur), x.eur == null ? '' : zahl(x.n * x.eur), x.eur == null ? 'offen' : x.marke && !x.eigen ? normQuelle(x.pn) : 'eigener Preis'])]);
 }
 function importXml(text) {
   const x = new DOMParser().parseFromString(text, 'application/xml');
@@ -439,12 +439,13 @@ function pruefeDatei(o) {
     prog: d.prog && typeof d.prog === 'object' ? { pa: T(d.prog.pa), par: par(d, d.prog.par), keys: keys(d, d.prog.keys), links: Object.fromEntries(Object.entries(links(d.prog.links)).map(([k, v]) => [k, v.map(a => T(a))])) } : null, ls: T(d.ls), x: Z(d.x), y: Z(d.y) }));
   const D = new Set(p.devices.map(d => d.id));
   p.cab = { ...leererSchrank('DE'), bau: o.cab.bau === 'AT' ? 'AT' : 'DE', echt: !!o.cab.echt }; if (p.cab.bau === 'AT') { p.cab.nzr = Math.min(6, Math.max(3, Math.round(Z(o.cab.nzr, 4)))); p.cab.rows = p.cab.nzr + 5; } else p.cab.rows = Math.min(9, Math.max(7, Math.round(Z(o.cab.rows, 7)))); p.cab.fields = o.cab.fields.filter(f => ['Z', 'V', 'K'].includes(f?.t)).slice(0, 6).map(f => ({ t: f.t, ...(f.zp ? { zp: 1 } : {}), ...(f.apz ? { apz: true } : {}) })); if (!p.cab.fields.some(f => f.zp)) { const f = p.cab.fields.find(f => f.t === 'Z'); if (f) f.zp = 1; }
-  p.cab.items = o.cab.items.filter(i => idOk(i.id) && Object.hasOwn(TEIL, i.k) && (i.k === 'knx' ? D.has(i.dev) : true) && p.cab.fields[i.f]).map(i => ({ id: i.id, k: i.k, ...(i.k === 'knx' ? { dev: i.dev } : {}), f: Z(i.f), r: Math.round(Z(i.r)), x: Z(i.x), label: T(i.label), amp: T(i.amp), fi: T(i.fi), ...(i.pv ? { pv: 1 } : {}) }));
+  p.cab.items = o.cab.items.filter(i => idOk(i.id) && Object.hasOwn(TEIL, i.k) && (i.k === 'knx' ? D.has(i.dev) : true) && p.cab.fields[i.f]).map(i => ({ id: i.id, k: i.k, ...(i.k === 'knx' ? { dev: i.dev } : {}), f: Z(i.f), r: Math.round(Z(i.r)), x: Z(i.x), label: T(i.label), amp: T(i.amp), fi: T(i.fi), ...(i.pv ? { pv: 1 } : {}), ...(i.pn && i.k !== 'knx' ? { pn: T(i.pn) } : {}) }));
   p.cab.wires = (Array.isArray(o.cab.wires) ? o.cab.wires : []).filter(w => idOk(w?.id) && /^[sz]\d+:[\w+-]+$/.test(w.a) && /^[sz]\d+:[\w+-]+$/.test(w.b) && ADER[w.f]).map(w => ({ id: w.id, a: w.a, b: w.b, f: w.f, q: Z(w.q, 1.5) }));
   for (const [k, v] of Object.entries(ob(o.hg))) if (/^\d+$/.test(k)) p.hg[k] = T(v); for (const [k, v] of Object.entries(ob(o.mg))) if (/^\d+\/\d$/.test(k)) p.mg[k] = T(v);
   for (const [k, v] of Object.entries(ob(o.preise))) if (v != null && Number.isFinite(+v)) p.preise[T(k)] = +v;
   p.extra = (Array.isArray(o.extra) ? o.extra : []).filter(x => x && x.id).map(x => ({ id: T(x.id), name: T(x.name), her: T(x.her), eur: x.eur == null || !Number.isFinite(+x.eur) ? null : +x.eur, n: Math.max(1, Math.round(Z(x.n, 1))) }));
-  p.n = 1 + Math.max(0, ...['floors', 'rooms', 'points', 'devices', 'gas'].flatMap(k => p[k].map(x => +x.id.slice(1))), ...p.cab.items.map(i => +i.id.slice(1)), ...p.cab.wires.map(i => +i.id.slice(1)));
+  p.eigen = (Array.isArray(o.eigen) ? o.eigen : []).filter(e => e && /^e\d+$/.test(e.id)).map(eigenSauber);
+  p.n = 1 + Math.max(0, ...p.eigen.map(e => +e.id.slice(1)), ...['floors', 'rooms', 'points', 'devices', 'gas'].flatMap(k => p[k].map(x => +x.id.slice(1))), ...p.cab.items.map(i => +i.id.slice(1)), ...p.cab.wires.map(i => +i.id.slice(1)));
   pruefeZusatz(o, p); return p;
 }
 

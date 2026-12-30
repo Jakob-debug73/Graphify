@@ -11,14 +11,15 @@ Start: `index.html` im Browser öffnen. Es gibt keinen Build-Schritt.
 - `js/bedienfeld.js` Bedienfeld neben dem angetippten Bauteil in der Simulation
 - `js/loxprodukte.js` Produkte und Nettopreise aus dem Loxone-Shop, `js/lox.js` Loxone-Geräte, Bausteine, automatische Planung und virtueller Miniserver, `js/programm.js` Programmieroberfläche mit Live-Test
 - `js/pv.js` Bereich PV: Dachflächen, Strings, Ertrag, Zählerschrank, Simulation
+- `js/normal.js` normale Bauteile: Werte, Filter, eigene Einträge, Produktwahl im Zählerschrank; `js/normdaten.js` Händlerpreise mit Quelle
 - `js/plan.js`, `js/schrank.js`, `js/ansichten.js`, `js/app.js` Oberfläche
 
-Projektdatei (JSON, `v: 1`): `floors`, `rooms`, `points` (Verbraucher), `devices` (Geräte mit `par`, `ch`, `keys`, `links` und dem geladenen Abbild `prog`), `gas` (Gruppenadressen), `cab` (Zählerschrank), `preise` (eigene Preise), `sys` (`knx` oder `lox`), `alt` (ruhender Stand des anderen Systems), `lp` (Loxone-Programm: Bausteine `b`, Verbindungen `c`, gespeicherter Stand `s`), `pv`.
+Projektdatei (JSON, `v: 1`): `floors`, `rooms`, `points` (Verbraucher), `devices` (Geräte mit `par`, `ch`, `keys`, `links` und dem geladenen Abbild `prog`), `gas` (Gruppenadressen), `cab` (Zählerschrank), `preise` (eigene Preise), `eigen` (selbst eingetragene Bauteile), `sys` (`knx` oder `lox`), `alt` (ruhender Stand des anderen Systems), `lp` (Loxone-Programm: Bausteine `b`, Verbindungen `c`, gespeicherter Stand `s`), `pv`.
 
 PV: Richtwert 1.000 kWh je kWp für Süd 30°, einfaches Sonnenmodell ohne Schatten. Loxone Config kann das Programm nicht einlesen, die App gibt eine Programmliste aus.
 
 Annahmen: 10 mA je Busteilnehmer, vereinfachte Wärmebilanz, Nennwerte der automatisch gesetzten Sicherungen. Eine Elektrofachkraft muss sie prüfen.
 
-In diesem öffentlichen Repository fehlen die Produktfotos (`bilder/`) und der Gerätekatalog von knx.org. Aus dem Loxone-Shop sind nur die einplanbaren Geräte enthalten. Die App zeigt dann „Kein Foto“.
+In diesem öffentlichen Repository fehlen die Produktfotos (`bilder/`) und der Gerätekatalog von knx.org. Die Preisliste der normalen Bauteile ist hier leer. Aus dem Loxone-Shop sind nur die einplanbaren Geräte enthalten. Die App zeigt dann „Kein Foto“.
 
 Prüfung der Programmlogik: `node test/kern.js` und `node test/loxone.js`
