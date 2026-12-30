@@ -1,7 +1,7 @@
 // Ablauf: Zustand der Oberfläche, Rückgängig, Speichern, Ereignisse.
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const el = id => document.getElementById(id);
-const TABS = [['haus', 'Haus', seiteHaus], ['geraete', 'Geräte', seiteGeraete], ['gruppenadressen', 'Gruppenadressen', seiteGa, 'knx'], ['programm', 'Programmieren', seiteProg, 'lox'], ['schrank', 'Zählerschrank', seiteSchrank], ['simulation', 'Simulation', seiteSim], ['pv', 'PV', seitePv], ['bauteilsuche', 'Zählerschrank-Material', seiteSuche], ['material', 'Material und Preise', seiteMaterial], ['ets', 'Prüfen und ETS', seiteEts]];
+const TABS = [['haus', 'Haus', seiteHaus], ['geraete', 'Geräte', seiteGeraete], ['gruppenadressen', 'Gruppenadressen', seiteGa, 'knx'], ['programm', 'Programmieren', seiteProg, 'lox'], ['schrank', 'Zählerschrank', seiteSchrank], ['simulation', 'Simulation', seiteSim], ['pv', 'PV', seitePv], ['bauteilsuche', 'Material', seiteSuche], ['material', 'Geplantes Material', seiteMaterial], ['ets', 'Prüfen und ETS', seiteEts]];
 const tabs = () => TABS.filter(t => !t[3] || t[3] === P.sys);
 const U = { tab: 'haus', floor: 'f0', sel: '' };
 let zurueck = [], vor = [], klickSperre = false, dateiArt = 'projekt';
@@ -74,6 +74,7 @@ const AKT = {
   loePunkt: d => tu(() => { U.sel = punkt(d.id).room; loeschePunkt(d.id); }), loeRaum: d => tu(() => { loescheRaum(d.id); U.sel = ''; }), loeGeraet: d => tu(() => { U.sel = U.tab === 'haus' ? geraet(d.id).room || '' : ''; loescheGeraet(d.id); }),
   laden: d => { tu(() => lade(geraet(d.id))); sage('In das virtuelle Gerät geladen.'); }, alleLaden: () => { tu(ladeAlles); if (istLox()) loxSchritt(0, 0); sage(istLox() ? 'Im virtuellen Miniserver gespeichert.' : 'Alle virtuellen Geräte sind geladen.'); },
   system: d => { if (d.s === P.sys) return; const neu = !P.alt[d.s]; U.sel = ''; U.lk = ''; U.ss = ''; U.wg = ''; const anders = { gruppenadressen: 'programm', programm: 'gruppenadressen' }[U.tab]; tu(() => { sysWechsel(d.s); simNeu(); S.person = P.rooms[0]?.id || ''; }); if (anders) gehe(anders, ''); sage(d.s === 'lox' ? (neu && P.points.length ? 'Dein Haus ist jetzt mit Loxone geplant. Der KNX-Stand bleibt erhalten.' : 'Loxone ist gewählt.') : (neu && P.points.length ? 'Dein Haus ist jetzt mit KNX geplant. Der Loxone-Stand bleibt erhalten.' : 'KNX ist gewählt.')); },
+  matKat: d => { U.mk = d.k; U.st = ''; U.sh = ''; U.sn = 50; zeichne(); }, teilRein: d => { let i; tu(() => { i = neuesTeil(d.k, { amp: d.amp }); }); sage(i ? TEIL[d.k].n + ' ist im Zählerschrank.' : 'Kein freier Platz im Zählerschrank. Füge dort ein Feld hinzu.'); },
   sucheSys: d => { U.ss = d.s; U.sh = ''; U.st = ''; U.sn = 50; zeichne(); },
   progSpeichern: () => AKT.alleLaden(), progLive: () => { U.live = !U.live; S.tempo = 10; S.stopp = false; zeichne(); }, progAuto: () => { const n = P.lp.c.length; tu(autoProgramm); sage(P.lp.c.length > n ? mz(P.lp.c.length - n, 'Verbindung', 'Verbindungen') + ' ergänzt.' : 'Es war schon alles verbunden.'); }, expProg: () => speichere(dname() + '-Programmliste.csv', exportProgramm(), 'text/csv'), progGeh: d => { U.ps = d.id; gehe('programm', ''); },
   progDa: d => { S.person = S.person === d.id ? '' : d.id; loxSchritt(0, 0); zeichne(); }, bauNeu: d => tu(() => { const b = neuerBaustein(d.t, progSeite(), BS[d.t].n); U.sel = b.id; U.lk = ''; }), bauWeg: d => tu(() => { P.lp.b = P.lp.b.filter(b => b.id !== d.id); P.lp.c = P.lp.c.filter(c => !c.a.startsWith(d.id + ':') && !c.b.startsWith(d.id + ':')); U.sel = ''; }), leitWeg: d => tu(() => { P.lp.c = P.lp.c.filter(c => c.id !== d.id); U.sel = ''; }),
@@ -99,7 +100,7 @@ const AKT = {
   waehle: d => { tu(() => waehle(d.t, d.s, d.f)); const o = offeneSchiene().length; sage(o ? `${mz(o, 'Gerät passt', 'Geräte passen')} nicht mehr in den Schrank.` : `${TYPNAME[d.t]}: ${PROD[d.s]?.n || d.s}${d.f ? ', ' + d.f : ''} gewählt.`); },
   umbauen: d => { tu(() => umbauen(d.t)); sage('Aktoren getauscht. Baue sie im Schrank neu ein und lade die Geräte.'); }, katRein: d => { tu(() => neuesGeraet(d.pn)); sage(PROD[d.pn].n + ' eingeplant.'); },
   merkTeil: d => { const t = alleTeile().find(t => pid(t) === d.id); if (!t) return; tu(() => { const m = P.extra.find(x => x.id === d.id); if (m) m.n++; else P.extra.push({ id: d.id, name: t.n, her: t.h, eur: t.eur ?? null, n: 1 }); }); sage(t.n + ' steht auf der Stückliste.'); },
-  extraN: d => tu(() => { const m = P.extra.find(x => x.id === d.id); m.n += +d.d; if (m.n < 1) P.extra = P.extra.filter(x => x !== m); }), mehrTeile: () => { U.sn = (U.sn || 50) + 50; el('treffer').innerHTML = treffer(); },
+  extraN: d => tu(() => { const m = P.extra.find(x => x.id === d.id); m.n += +d.d; if (m.n < 1) P.extra = P.extra.filter(x => x !== m); }), mehrTeile: () => { U.sn = (U.sn || 50) + 50; el('treffer').innerHTML = treffer(); el('matkat').innerHTML = matKatHtml(); },
   tempo: d => { S.tempo = +d.v; zeichne(); }, simStopp: () => { S.stopp = !S.stopp; zeichne(); }, simNeu: () => { const r = S.person; simNeu(); S.person = r; zeichne(); }, gehRaus: () => { S.person = ''; el('simraum').innerHTML = simRaum(); simAnzeige(); },
   fenster: d => { fenster(d.id); U.tab === 'simulation' ? simAnzeige() : zeichne(); },
   monSende: () => { const g = adr(el('mga').value), v = Number(el('mwert').value); if (!g || !Number.isFinite(v)) return; U.mga = g.id; if (!sendeHand(g.a, v)) sage('Der Bus ist ohne Spannung.'); simAnzeige(); }
@@ -127,7 +128,7 @@ const EIN = {
   cabRows: v => {
     if (P.cab.bau === 'AT') { const n = +v, dif = n - P.cab.nzr, ab = P.cab.nzr - 1; if (dif < 0 && P.cab.items.some(i => P.cab.fields[i.f].t === 'Z' && i.r < ab && i.r >= ab + dif)) { sage('Räume zuerst die unteren Nachzählerreihen frei.'); return zeichne(); } return tu(() => { P.cab.items.forEach(i => { if (P.cab.fields[i.f].t === 'Z' && i.r >= ab) i.r += dif; }); P.cab.nzr = n; P.cab.rows = n + 5; }); } const n = +v, alt = P.cab.rows, dif = n - alt; if (dif < 0 && P.cab.items.some(i => zone(i.f, i.r) !== 'nar' && i.r >= n)) { sage('Räume zuerst die unteren Reihen frei.'); return zeichne(); } tu(() => { P.cab.items.forEach(i => { if (zone(i.f, i.r) === 'nar') i.nar = 1; }); P.cab.rows = n; P.cab.items.forEach(i => { if (i.nar) { i.r += dif; delete i.nar; } }); }); },
   teil: (v, d) => tu(() => { P.cab.items.find(i => i.id === U.sel)[d.f] = v.trim(); }), teilLast: v => v && tu(() => { (punkt(v) || geraet(v)).ls = U.sel; }),
-  sfilter: (v, d) => { U[d.k] = v; U.sn = 50; el('treffer').innerHTML = treffer(); },
+  sfilter: (v, d) => { U[d.k] = v; U.sn = 50; el('treffer').innerHTML = treffer(); el('matkat').innerHTML = matKatHtml(); },
   wahlRaum: v => { U.wo = v; zeichne(); }, instWahl: (v, d) => tu(() => { P.inst[d.k] = { n: P.inst[d.k]?.n ?? null, w: v }; }), instMenge: (v, d) => tu(() => { P.inst[d.k] = { w: P.inst[d.k]?.w || '', n: v === '' ? null : Math.max(0, +v) }; }),
   fiTyp: v => v && tu(() => P.cab.items.filter(i => i.k === 'fi').forEach(i => { i.amp = '40 A / 30 mA ' + v; })), lsArt: v => v && tu(() => P.cab.items.filter(i => i.k === 'ls').forEach(i => { i.amp = i.amp.replace(/^[BC](?=\d)/, v); })),
   progSeite: v => { U.ps = v; U.sel = ''; U.lk = ''; zeichne(); }, progExtra: v => v && tu(() => { P.lp.ex.push({ s: progSeite(), ref: v }); }), bauName: v => tu(() => { baustein(U.sel).name = v.trim().slice(0, 80) || BS[baustein(U.sel).t].n; }), bauPar: (v, d) => tu(() => { if (v !== '' && Number.isFinite(+v)) baustein(U.sel).par[d.k] = +v; }), bauRaum: v => tu(() => { const b = baustein(U.sel); b.room = v; delete b.x; delete b.y; U.ps = v; }),
@@ -170,7 +171,7 @@ function schalteTeil(id) { const i = teil(id); if (!i || FEST.includes(i.k)) ret
 document.addEventListener('change', e => { const d = e.target.dataset; if (e.target.id === 'pname') { const v = e.target.value.trim(); if (v) tu(() => { P.name = v; }); return; } if (d.in) EIN[d.in](e.target.value, d, e.target); });
 document.addEventListener('input', e => {
   const d = e.target.dataset; if (d.liveIn) { U[d.liveIn] = e.target.value; clearTimeout(U.lt); U.lt = setTimeout(zeichne, 200); }
-  if (d.suche != null) { U.sq = e.target.value; U.sn = 50; clearTimeout(U.lt); U.lt = setTimeout(() => { if (el('treffer')) el('treffer').innerHTML = treffer(); }, 120); }
+  if (d.suche != null) { U.sq = e.target.value; U.sn = 50; clearTimeout(U.lt); U.lt = setTimeout(() => { if (el('treffer')) el('treffer').innerHTML = treffer(); el('matkat').innerHTML = matKatHtml(); }, 120); }
   if (d.regler) { S[d.regler] = +e.target.value; simAnzeige(); } if (d.soll) { setzeSoll(d.soll, +e.target.value); simAnzeige(); }
 });
 document.addEventListener('keydown', e => {
