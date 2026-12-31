@@ -1,4 +1,4 @@
-# KNX-Planer
+# Hausdraht (früher KNX-Planer)
 Start: `index.html` im Browser öffnen. Es gibt keinen Build-Schritt.
 
 - `js/katalog.js` Produkte, Preise, Adressschema, Raumvorlagen, Schrankbauteile
@@ -11,6 +11,9 @@ Start: `index.html` im Browser öffnen. Es gibt keinen Build-Schritt.
 - `js/bedienfeld.js` Bedienfeld neben dem angetippten Bauteil in der Simulation
 - `js/schutz.js` Aussehen von FI, LS und FI/LS je Marke (ABB, Eaton, Hager, Schneider Electric, Siemens), auch im 3D-Zählerkasten
 - `js/info.js` Info-Fenster zu jedem Gerät (was es ist, was es braucht, was es macht), beim Draufgehen am PC und über das „i“ am Handy
+- `js/kasten.js` Zählerkasten suchen und übernehmen, Liste mit Händlerpreisen in `js/kastendaten.js` (im Repository leer)
+- `js/zoom.js` Zoom und Vollbild für Zählerschrank und Verkabelung
+- `js/scan.js` Räume mit Kamera und Neigungssensor oder mit Fotos messen
 - `js/haus3d.js` Haus in 3D (Rundblick, Durchgehen, Werkbank zum Selberinstallieren), `js/montage.js` Regeln dafür: welche Ader wohin gehört, Fehler, Punkte. Der Übungsstand (`bau3d`) ändert Plan, Schrank und Simulation nicht.
 - `js/three.js` three.js r159 (MIT-Lizenz), wird erst beim Öffnen der 3D-Ansicht geladen
 - `js/loxprodukte.js` Produkte und Nettopreise aus dem Loxone-Shop, `js/lox.js` Loxone-Geräte, Bausteine, automatische Planung und virtueller Miniserver, `js/programm.js` Programmieroberfläche mit Live-Test

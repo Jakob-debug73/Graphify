@@ -2,6 +2,11 @@
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const el = id => document.getElementById(id);
 const TABS = [['haus', 'Haus', seiteHaus], ['geraete', 'Geräte', seiteGeraete], ['gruppenadressen', 'Gruppenadressen', seiteGa, 'knx'], ['programm', 'Programmieren', seiteProg, 'lox'], ['schrank', 'Zählerschrank', seiteSchrank], ['simulation', 'Simulation', seiteSim], ['pv', 'PV', seitePv], ['bauteilsuche', 'Material', seiteSuche], ['material', 'Geplantes Material', seiteMaterial], ['ets', 'Prüfen und ETS', seiteEts]];
+const TABKURZ = { gruppenadressen: 'Gruppen-<br>adressen' };
+const TABBILD = Object.fromEntries(Object.entries({
+  haus: 'M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6', geraete: 'M4 4h16v16H4zM12 4v16M4 12h16', gruppenadressen: 'M4 6h7M4 12h7M4 18h7M15 6h5M15 12h5M15 18h5', programm: 'M3 5h7v5H3zM14 14h7v5h-7zM10 7.5h3.500v9H14',
+  schrank: 'M5 2.500h14v19H5zM8 6h8M8 9.500h8M9 13.500h6v5H9z', simulation: 'M7 4l12 8-12 8z', pv: 'M6 5h12l3 13H3zM4.500 11.500h15M12 5v13M12 18v3', bauteilsuche: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 1 0 0-13M15.500 15.500L21 21',
+  material: 'M3 4h3l2 11h10l2-8H7M9 19.500h.01M17 19.500h.01', ets: 'M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6zM8.500 12l2.500 2.500 4.500-5' }).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`]));
 const tabs = () => TABS.filter(t => !t[3] || t[3] === P.sys);
 const U = { tab: 'haus', floor: 'f0', sel: '' };
 let zurueck = [], vor = [], klickSperre = false, dateiArt = 'projekt';
@@ -9,14 +14,14 @@ let zurueck = [], vor = [], klickSperre = false, dateiArt = 'projekt';
 // ---------- Zeichnen ----------
 function zeichne() {
   ladeFronten();
-  const fok = document.activeElement?.id, seite = document.querySelector('.seite'), oben = seite?.scrollTop || 0, sx = document.querySelector('.schrankwrap')?.scrollLeft || 0;
+  const fok = document.activeElement?.id, seite = document.querySelector('.seite'), oben = seite?.scrollTop || 0, sw0 = document.querySelector('.schrankwrap'), sx = sw0?.scrollLeft || 0, sy = sw0?.scrollTop || 0;
   simAbgleich(); const fehler = pruefe().filter(x => x.s === 'f').length;
-  document.querySelectorAll('#sys button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === P.sys)); el('reiter').innerHTML = tabs().map(([k, n]) => `<a href="#${k}" ${k === U.tab ? 'aria-current="page"' : ''}>${k === 'ets' && istLox() ? 'Prüfen' : n}${k === 'ets' && fehler ? `<b>${fehler}</b>` : ''}</a>`).join('');
+  document.querySelectorAll('#sys button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === P.sys)); el('reiter').innerHTML = tabs().map(([k, n]) => `<a href="#${k}" ${k === U.tab ? 'aria-current="page"' : ''}>${TABBILD[k]}<span>${TABKURZ[k] || (k === 'ets' && istLox() ? 'Prüfen' : n)}</span>${k === 'ets' && fehler ? `<b>${fehler}</b>` : ''}</a>`).join('');
   if (document.activeElement !== el('pname')) el('pname').value = P.name; el('land').value = P.land; el('undo').disabled = !zurueck.length; el('redo').disabled = !vor.length;
   if (!tabs().some(t => t[0] === U.tab)) U.tab = istLox() ? 'programm' : 'gruppenadressen'; if (U.tab !== 'programm') U.live = false;
   const pw = document.querySelector('.progwrap')?.scrollLeft; el('main').innerHTML = TABS.find(t => t[0] === U.tab)[2](); if (pw) { const q = document.querySelector('.progwrap'); if (q) q.scrollLeft = pw; } if (U.live) progLiveBild(); if (U.tab === 'simulation') { simNr = -1; simAnzeige(); if (U.pop) popZiel() ? popAuf_() : popZu(); } else popZu();
   if (fok && el(fok) && fok !== 'main') el(fok).focus({ preventScroll: true });
-  const s2 = document.querySelector('.seite'); if (s2) s2.scrollTop = oben; const sw = document.querySelector('.schrankwrap'); if (sw) sw.scrollLeft = sx;
+  const s2 = document.querySelector('.seite'); if (s2) s2.scrollTop = oben; const sw = document.querySelector('.schrankwrap'); if (U.tab !== 'schrank' || U.draht === 'k') vollAus(); zoomDran(); if (sw) { sw.scrollLeft = sx; sw.scrollTop = sy; }
 }
 function gehe(tab, id) { if (id != null) U.sel = id; if (tab === 'haus') { const o = raum(U.sel) || raum(punkt(U.sel)?.room) || raum(geraet(U.sel)?.room); if (o) U.floor = o.floor; } if (location.hash !== '#' + tab) location.hash = tab; else { U.tab = tab; zeichne(); } }
 function sage(t) { const x = el('toast'); x.textContent = t; x.classList.add('da'); clearTimeout(sage.t); sage.t = setTimeout(() => x.classList.remove('da'), 4500); }
@@ -56,8 +61,16 @@ async function speichere(name, daten, typ) {
 const dname = () => (P.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'Projekt');
 function ersetze(p, text) { const v = JSON.stringify(P); P = p; U.sel = ''; U.floor = P.floors[0].id; simNeu(); merke(v); zeichne(); sage(text); }
 
+// Neuen Raum auf den nächsten freien Platz im Geschoss setzen
+function neuerRaum(v, w, h) {
+  const rs = P.rooms.filter(r => r.floor === U.floor), typ = RAUMTYP[v] ? v : '', x = Math.max(0, ...rs.map(r => r.x + r.w)); let ort = [0, 0];
+  such: for (let y = 0; y < 40; y++) for (let q = 0; q + w <= Math.max(12, x, w); q += .5) if (!rs.some(r => q < r.x + r.w && r.x < q + w && y < r.y + r.h && r.y < y + h)) { ort = [q, y]; break such; }
+  const n = P.rooms.filter(r => r.typ === typ && typ).length, r = { id: nid('r'), floor: U.floor, name: (typ || 'Raum') + (n ? ' ' + (n + 1) : ''), typ, x: ort[0], y: ort[1], w, h }; P.rooms.push(r); return r;
+}
+
 // ---------- Aktionen ----------
 const AKT = {
+  ...KASTENAKT, ...ZOOMAKT, ...SCANAKT,
   drei: () => h3Auf(),
   undo: () => schritt_(zurueck, vor), redo: () => schritt_(vor, zurueck),
   speichern: () => speichere(dname() + '.knxplan.json', JSON.stringify(P, null, 1), 'application/json'),
@@ -122,9 +135,7 @@ const hierRaum = () => raum(U.sel)?.id || (punkt(U.sel) || geraet(U.sel)).room;
 const num = (v, a, b, alt) => v !== '' && Number.isFinite(+v) ? klemme(+v, a, b) : alt;
 const EIN = {
   land: v => tu(() => { P.land = v; if (!P.cab.items.length) P.cab = leererSchrank(v); }), floorName: v => tu(() => { by(P.floors, U.floor).name = v.trim() || 'Geschoss'; }),
-  raumNeu: v => v && tu(() => { const rs = P.rooms.filter(r => r.floor === U.floor), typ = RAUMTYP[v] ? v : ''; const x = Math.max(0, ...rs.map(r => r.x + r.w)), w = 4, h = 4; let ort = [0, 0];
-    such: for (let y = 0; y < 40; y++) for (let q = 0; q + w <= Math.max(12, x); q += .5) if (!rs.some(r => q < r.x + r.w && r.x < q + w && y < r.y + r.h && r.y < y + h)) { ort = [q, y]; break such; }
-    const n = P.rooms.filter(r => r.typ === typ && typ).length, r = { id: nid('r'), floor: U.floor, name: (typ || 'Raum') + (n ? ' ' + (n + 1) : ''), typ, x: ort[0], y: ort[1], w, h }; P.rooms.push(r); U.sel = r.id; }),
+  raumNeu: v => v && tu(() => { U.sel = neuerRaum(v, 4, 4).id; }),
   feld: (v, d) => tu(() => { const o = by(P[d.art], d.art === 'rooms' ? hierRaum() : U.sel); if (d.f === 'w' || d.f === 'h') { o[d.f] = d.art === 'rooms' ? num(v, 1, 30, o[d.f]) : num(v, 0, 20000, o[d.f]); if (d.art === 'rooms') raumEinpassen(o); } else if (d.f === 'name') { if (!v.trim()) return; const alt = o.name; o.name = v.trim(); P.gas.forEach(g => { if (g.ref.startsWith(o.id + ':') || (d.art === 'rooms' && P.points.some(p => p.room === o.id && g.ref.startsWith(p.id + ':')))) g.name = g.name.replace(alt, o.name); }); } else o[d.f] = v; }),
   geraetKat: v => v && tu(() => { const p = PROD[v], d = neuesGeraet(v, !p.te && p.t !== 'wetter' ? P.rooms[0]?.id || null : null); U.sel = d.id; }),
   dev: (v, d) => { const g = geraet(U.sel); if (d.f === 'pa' && !paOk(v.trim())) { sage('Eine physikalische Adresse sieht so aus: 1.1.5'); return zeichne(); } if (v.trim()) tu(() => { g[d.f] = v.trim(); }); },
@@ -136,6 +147,7 @@ const EIN = {
   gruppe: (v, d) => tu(() => { P[d.art][d.k] = v.trim(); }),
   feldNeu: v => { if (!v) return; if (P.cab.fields.length >= 6) return sage('Mehr als sechs Felder sind nicht vorgesehen.'); tu(() => P.cab.fields.push({ t: v })); },
   netzart: v => { U.netzart = v; zeichne(); }, ader: v => { U.ader = v; }, quer: v => { U.quer = +v || 0; }, wf: v => tu(() => { P.cab.wires.find(w => w.id === U.sel).f = v; }), wq: v => tu(() => { P.cab.wires.find(w => w.id === U.sel).q = +v; }), echt: (v, d, e) => tu(() => { P.cab.echt = e.checked; }),
+  kf: (v, d, e) => { U.kf[d.k] = d.k === 'alle' ? e.checked : v; zeichne(); }, kastenRes: v => tu(() => { P.cab.reserve = klemme(+v || 0, 0, 50); }),
   cabRows: v => {
     if (P.cab.bau === 'AT') { const n = +v, dif = n - P.cab.nzr, ab = P.cab.nzr - 1; if (dif < 0 && P.cab.items.some(i => P.cab.fields[i.f].t === 'Z' && i.r < ab && i.r >= ab + dif)) { sage('Räume zuerst die unteren Nachzählerreihen frei.'); return zeichne(); } return tu(() => { P.cab.items.forEach(i => { if (P.cab.fields[i.f].t === 'Z' && i.r >= ab) i.r += dif; }); P.cab.nzr = n; P.cab.rows = n + 5; }); } const n = +v, alt = P.cab.rows, dif = n - alt; if (dif < 0 && P.cab.items.some(i => zone(i.f, i.r) !== 'nar' && i.r >= n)) { sage('Räume zuerst die unteren Reihen frei.'); return zeichne(); } tu(() => { P.cab.items.forEach(i => { if (zone(i.f, i.r) === 'nar') i.nar = 1; }); P.cab.rows = n; P.cab.items.forEach(i => { if (i.nar) { i.r += dif; delete i.nar; } }); }); },
   teil: (v, d) => tu(() => { P.cab.items.find(i => i.id === U.sel)[d.f] = v.trim(); }), teilLast: v => v && tu(() => { (punkt(v) || geraet(v)).ls = U.sel; }),
@@ -165,7 +177,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('pointerdown', e => {
   if (U.tab === 'programm') { if (e.button > 0) return; progZiehen(e); }
-  if (U.tab === 'haus') planZiehen(e); if (U.tab === 'schrank') schrankZiehen(e); if (!(U.tab === 'simulation' || U.tab === 'programm' && U.live || H3.auf) || e.button > 0) return;
+  if (U.tab === 'haus' && !SCAN.auf) zeichenZiehen(e) || planZiehen(e); if (U.tab === 'schrank') schrankZiehen(e); if (!(U.tab === 'simulation' || U.tab === 'programm' && U.live || H3.auf) || e.button > 0) return;
   const t = e.target.closest('[data-taste]');
   if (t) { const [d, i] = t.dataset.taste.split(':'), g = geraet(d); let lang = false; const u = setTimeout(() => { lang = true; taste(g, i, true); anzeigen(); }, 400); ziehe(e, () => { }, ab => { clearTimeout(u); if (lang) taste(g, i, true, true); else if (!ab) taste(g, i); anzeigen(); }); return; }
   if (U.tab !== 'simulation' || H3.auf) return;

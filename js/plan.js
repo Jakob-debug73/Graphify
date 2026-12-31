@@ -2,19 +2,24 @@
 const M = 100;                                      // 1 Meter = 100 Zeicheneinheiten
 const pt = o => ({ x: (raum(o.room).x + o.x) * M, y: (raum(o.room).y + o.y) * M });
 
-function symbol(o, sim) {
-  const d = !!o.prod, t = d ? prod(o).t : o.t, { x, y } = pt(o), r = raum(o.room), S0 = sim && !d ? S.pt[o.id] : null;
-  const ein = S0 && punktEin(o) && (t === 'licht' || t === 'dose' ? S0.on : t === 'dim' ? S0.wert > 0 : t === 'heiz' ? S0.ventil > 0 : false);
+// Form eines Zeichens. o: Lage im Raum r, S0: Zustand in der Simulation, n: Tasten
+function zeichenForm(t, o, r, S0, n) {
   const quer = o.y === 0 || o.y === r.h, dreh = quer ? 0 : 90; let g = '';
   if (t === 'licht' || t === 'dim') g = `<circle class="l" r="19"/><path class="o" d="M-13-13L13 13M13-13L-13 13"/>` + (t === 'dim' ? '<path class="o" d="M-26 22L26-22M26-22l-10 1M26-22l-4 9"/>' : '');
   if (t === 'dose') { const w = [[o.y, 180], [r.h - o.y, 0], [o.x, 90], [r.w - o.x, 270]].sort((a, b) => a[0] - b[0])[0][1]; g = `<g transform="rotate(${w}) translate(0 12)"><path class="l" d="M-19 9a19 19 0 0 1 38 0z"/><path class="o" d="M0-10v-13M-14-23h28"/></g>`; }
   if (t === 'heiz') g = '<rect class="l" x="-27" y="-15" width="54" height="30" rx="4"/><path class="o" d="M-14-15v30M0-15v30M14-15v30"/>';
   if (t === 'jal') { const p = S0 ? S0.pos : 0; g = `<g transform="rotate(${dreh})"><rect class="l" x="-55" y="-11" width="110" height="22"/>${S0 ? `<rect x="-55" y="-11" width="${110 * p / 100}" height="22" fill="var(--schiene)"/>` : ''}<path class="o" d="M-55 0h110${S0 && S0.pos ? '' : 'M-35-11v22M0-11v22M35-11v22'}"/></g>`; }
   if (t === 'fen') g = `<g transform="rotate(${dreh})">${S0?.offen ? '<path class="o" d="M-34 0L-6-36" style="stroke:var(--rot);stroke-width:9"/>' : ''}<path class="l" d="M0-15L14 11h-28z"/></g>`;
-  if (t === 'taster') { const n = prod(o).ch; g = '<rect class="l" x="-20" y="-20" width="40" height="40" rx="5"/>' + (n > 2 ? '<path class="o" d="M0-20v40M-20 0h40"/>' : '<path class="o" d="M-20 0h40"/>'); }
+  if (t === 'taster') {  g = '<rect class="l" x="-20" y="-20" width="40" height="40" rx="5"/>' + (n > 2 ? '<path class="o" d="M0-20v40M-20 0h40"/>' : '<path class="o" d="M-20 0h40"/>'); }
   if (t === 'rtr') g = '<rect class="l" x="-20" y="-20" width="40" height="40" rx="5"/><path class="o" d="M0 12v-22M-7 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/>';
   if (t === 'pir') g = '<circle class="l" r="19"/><path class="o" d="M-11 5a12 12 0 0 1 22 0M-5 9a6 6 0 0 1 10 0"/>';
   if (!g) g = '<rect class="l" x="-20" y="-20" width="40" height="40"/>';
+  return g;
+}
+function symbol(o, sim) {
+  const d = !!o.prod, t = d ? prod(o).t : o.t, { x, y } = pt(o), r = raum(o.room), S0 = sim && !d ? S.pt[o.id] : null;
+  const ein = S0 && punktEin(o) && (t === 'licht' || t === 'dose' ? S0.on : t === 'dim' ? S0.wert > 0 : t === 'heiz' ? S0.ventil > 0 : false);
+  const g = zeichenForm(t, o, r, S0, d && t === 'taster' ? prod(o).ch : 0);
   const an = (sim ? U.pop : U.sel) === o.id, na = d ? o.name : `${r.name}, ${o.name}`;
   return `<g class="sy ${ein ? 'ein' : ''} ${an ? 'an' : ''} ${sim ? '' : 'zieh'}" data-obj="${o.id}" ${sim ? 'style="cursor:pointer"' : ''} transform="translate(${x} ${y})" aria-label="${esc(na)}"><circle r="32" fill="transparent"/>${g}</g>`;
 }
@@ -26,7 +31,7 @@ function planSvg(fid, sim) {
   const tag = sim ? Math.min(1, tageslicht() / 12000) : 1;
   const zi = rs.map(r => {
     const hell = sim ? raumHell(r) : 0, an = sim ? S.person === r.id : U.sel === r.id;
-    return `<g data-raum="${r.id}"><rect class="r ${an ? 'an' : ''} ${sim ? '' : 'zieh'}" x="${r.x * M}" y="${r.y * M}" width="${r.w * M}" height="${r.h * M}"/>${sim ? `<rect x="${r.x * M + 6}" y="${r.y * M + 6}" width="${r.w * M - 12}" height="${r.h * M - 12}" fill="#0c1830" opacity="${(.36 * (1 - tag) * (1 - hell)).toFixed(2)}" pointer-events="none"/><rect x="${r.x * M + 6}" y="${r.y * M + 6}" width="${r.w * M - 12}" height="${r.h * M - 12}" fill="#ffc21a" opacity="${(hell * .38).toFixed(2)}" pointer-events="none"/>` : ''}
+    return `<g data-raum="${r.id}"><rect class="r ${an ? 'an' : ''} ${sim ? '' : 'zieh'} ${BODENART[r.typ] || ''}" x="${r.x * M}" y="${r.y * M}" width="${r.w * M}" height="${r.h * M}"/>${sim ? `<rect x="${r.x * M + 6}" y="${r.y * M + 6}" width="${r.w * M - 12}" height="${r.h * M - 12}" fill="#0c1830" opacity="${(.36 * (1 - tag) * (1 - hell)).toFixed(2)}" pointer-events="none"/><rect x="${r.x * M + 6}" y="${r.y * M + 6}" width="${r.w * M - 12}" height="${r.h * M - 12}" fill="#ffc21a" opacity="${(hell * .38).toFixed(2)}" pointer-events="none"/>` : ''}
     <text x="${r.x * M + 20}" y="${r.y * M + 47}" font-size="30" font-weight="600" pointer-events="none">${esc(r.name)}</text>
     <text x="${r.x * M + 20}" y="${r.y * M + r.h * M - 20}" font-size="25" pointer-events="none">${sim ? S.rm[r.id].temp.toFixed(1).replace('.', ',') + ' °C' : `${zahl(r.w)} × ${zahl(r.h)} m`}</text>
     ${!sim && an ? `<rect class="zieh" data-griff="${r.id}" x="${(r.x + r.w) * M - 26}" y="${(r.y + r.h) * M - 26}" width="52" height="52" rx="8" fill="var(--gruen)" style="cursor:nwse-resize"/>` : ''}</g>`;
@@ -36,6 +41,19 @@ function planSvg(fid, sim) {
   return `<svg class="plan" data-plan="${fid}" viewBox="${-rand} ${-rand} ${W * M + 2 * rand} ${H * M + 2 * rand}" role="img" aria-label="Grundriss ${esc(by(P.floors, fid).name)}"><defs><pattern id="mm${fid}${sim ? 's' : ''}" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="var(--raster)" stroke-width="2"/></pattern></defs><rect x="${-rand}" y="${-rand}" width="100%" height="100%" fill="url(#mm${fid}${sim ? 's' : ''})"/>${zi}${obj}${wer}</svg>`;
 }
 
+const BODENART = { 'Wohnzimmer': 'holz', 'Schlafzimmer': 'holz', 'Kinderzimmer': 'holz', 'Büro': 'holz', 'Küche': 'stein', 'Flur': 'stein', 'Technikraum': 'stein', 'Bad': 'nass', 'WC': 'nass' };
+// ---------- Zeichenleiste: antippen setzt in den gewählten Raum, ziehen setzt genau dort, wo man loslässt ----------
+const ZEICHEN = [['licht', 'Licht'], ['dim', 'Dimmbar'], ['dose', 'Steckdose'], ['taster', 'Taster'], ['jal', 'Jalousie'], ['fen', 'Kontakt'], ['heiz', 'Heizung'], ['rtr', 'Regler'], ['pir', 'Präsenz']];
+const zeichenSvg = t => `<svg viewBox="-34 -34 68 68" aria-hidden="true"><g class="sy" transform="${t === 'jal' ? 'scale(.58)' : t === 'dose' ? 'translate(0 -4)' : ''}">${zeichenForm(t, t === 'jal' || t === 'fen' ? { x: 1, y: 0 } : { x: 1, y: 1.9 }, { w: 2, h: 2 }, null, 4)}</g></svg>`;
+const zeichenLeiste = () => `<div class="zeichen" role="toolbar" aria-label="Zeichen">${ZEICHEN.map(([t, n]) => `<button data-zeichen="${t}" ${RAUMGERAET[t] ? `data-act="geraetNeu" data-pn="${stdGeraet(t)}"` : `data-act="punktNeu" data-t="${t}"`}>${zeichenSvg(t)}<span>${n}</span></button>`).join('')}</div>`;
+function zeichenZiehen(e) {
+  const b = e.target.closest('[data-zeichen]'); if (!b || e.button > 0) return false; const t = b.dataset.zeichen, sx = e.clientX, sy = e.clientY; let geist = null;
+  const ort = ev => { const s = document.querySelector('#planbox svg'); if (!s || !el('planbox').contains(document.elementFromPoint(ev.clientX, ev.clientY))) return null; const m = s.getScreenCTM(), x = (ev.clientX - m.e) / m.a / M, y = (ev.clientY - m.f) / m.d / M, r = P.rooms.find(r => r.floor === U.floor && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h); return r && { r, x: x - r.x, y: y - r.y }; };
+  ziehe(e, ev => { if (!geist && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return; if (!geist) { geist = document.createElement('div'); geist.className = 'zgeist'; geist.innerHTML = zeichenSvg(t); document.body.append(geist); } geist.style.left = ev.clientX + 'px'; geist.style.top = ev.clientY + 'px'; geist.classList.toggle('nein', !ort(ev)); },
+    (ab, ev) => { if (!geist) return; geist.remove(); if (ab) return; klickSperre = true; setTimeout(() => klickSperre = false, 50); const z = ort(ev); if (!z) return sage('Zieh das Zeichen in einen Raum.'); tu(() => { const o = RAUMGERAET[t] ? neuesGeraet(stdGeraet(t), z.r.id) : neuerPunkt(z.r.id, t); o.x = klemme(Math.round(z.x * 10) / 10, .3, z.r.w - .3); o.y = klemme(Math.round(z.y * 10) / 10, .3, z.r.h - .3); if (amRand(o)) anWand(o); U.sel = o.id; }); });
+  return true;
+}
+
 // ---------- Seite Haus ----------
 function seiteHaus() {
   if (!by(P.floors, U.floor)) U.floor = P.floors[0].id;
@@ -43,9 +61,9 @@ function seiteHaus() {
   return `<div class="spalten"><section>
     <div class="leiste">${P.floors.map(f => `<button data-act="floor" data-id="${f.id}" aria-pressed="${f.id === U.floor}">${esc(f.name)}</button>`).join('')}<button data-act="floorNeu">+ Geschoss</button>
     <select id="raumneu" data-in="raumNeu" aria-label="Raum hinzufügen" style="width:auto"><option value="">+ Raum …</option>${Object.keys(RAUMTYP).map(t => `<option>${t}</option>`).join('')}<option>Leerer Raum</option></select>
-    <button class="haupt" data-act="autoplan" title="Aktoren ergänzen, Kanäle zuordnen und Taster belegen">Automatisch planen</button><button class="haupt" data-act="drei">In 3D ansehen</button></div>
-    <div id="planbox">${planSvg(U.floor)}</div>
-    <p class="leise" style="margin-top:8px">Räume und Symbole mit der Maus oder dem Finger ziehen. Am grünen Griff lässt sich der gewählte Raum vergrößern.</p>
+    <button class="haupt" data-act="autoplan" title="Aktoren ergänzen, Kanäle zuordnen und Taster belegen">Automatisch planen</button><button class="haupt" data-act="drei">In 3D ansehen</button><button data-act="scanAuf">Raum scannen</button></div>
+    <div class="planreihe">${zeichenLeiste()}<div id="planbox">${planSvg(U.floor)}</div></div>
+    <p class="leise" style="margin-top:8px">Zeichen aus der Leiste in den Raum ziehen oder antippen, dann kommt es in den gewählten Raum. Räume und Zeichen lassen sich verschieben. Am grünen Griff lässt sich der gewählte Raum vergrößern.</p>
   </section><aside class="feld seite">${hausInfo(F, R)}</aside></div>`;
 }
 function hausInfo(F, R) {
@@ -66,7 +84,6 @@ function hausInfo(F, R) {
     return `<h2>${esc(R.name)}</h2><div class="stapel"><label>Name<input id="rn" data-in="feld" data-art="rooms" data-f="name" value="${esc(R.name)}"></label>
       <div class="zwei"><label>Breite in m<input id="rw" type="number" step="0.5" min="1" max="30" data-in="feld" data-art="rooms" data-f="w" value="${R.w}"></label><label>Tiefe in m<input id="rh" type="number" step="0.5" min="1" max="30" data-in="feld" data-art="rooms" data-f="h" value="${R.h}"></label></div>
       <label>Raumart für Vorschläge<select id="rt" data-in="feld" data-art="rooms" data-f="typ"><option value="">Keine</option>${Object.keys(RAUMTYP).map(t => `<option ${t === R.typ ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
-      <h3>In den Raum setzen</h3><div class="palette">${Object.entries(PUNKT).map(([t, q]) => `<button data-act="punktNeu" data-t="${t}">${q.n}</button>`).join('')}${Object.keys(RAUMGERAET).map(t => `<button data-act="geraetNeu" data-pn="${stdGeraet(t)}">${TYPNAME[t]}</button>`).join('')}</div>
       ${fehlt.length ? `<h3>Vorschlag für ${esc(R.typ)}</h3><p>${fehlt.map(([t, n]) => `${n} × ${esc(PUNKT[t]?.n || PROD[stdGeraet(t)].n)}${RAUMGERAET[t] ? `, ${euro(preis(stdGeraet(t)) * n)}` : ''}`).join('<br>')}</p><button data-act="raumVorschlag" data-id="${R.id}">Vorschlag übernehmen</button>` : ''}
       <p style="margin-top:12px"><button data-act="ordnen" data-id="${R.id}">Symbole ordnen</button></p>
       <h3>Im Raum</h3>${hier.length + dev.length ? `<div class="stapel" style="gap:4px">${[...hier, ...dev].map(o => `<button data-act="sel" data-id="${o.id}" style="text-align:left;font-weight:500">${esc(o.name)}</button>`).join('')}</div>` : '<p class="leise">Noch nichts eingebaut.</p>'}

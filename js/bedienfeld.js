@@ -41,10 +41,10 @@ function popHtml(o) {
 }
 function popOrt() {
   const b = el('simpop'), z = document.querySelector(`#stock [data-obj="${U.pop}"]`) || document.querySelector(`#simschrank [data-teil="${P.cab.items.find(i => i.dev === U.pop)?.id}"]`); if (!z) return popZu();
-  const q = (z.querySelector('.rahmen') || z).getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight, vw = document.documentElement.clientWidth, vh = innerHeight; mx = v => Math.max(8, Math.min(vw - w - 8, v)), oben = Math.max(8, el('reiter').getBoundingClientRect().bottom + 8), my = v => Math.max(oben, Math.min(vh - h - 8, v));
+  const q = (z.querySelector('.rahmen') || z).getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight, vw = document.documentElement.clientWidth, nav = el('reiter').getBoundingClientRect(), unten = nav.top > 100, vl = unten ? 8 : nav.right + 8, vh = unten ? nav.top : innerHeight; mx = v => Math.max(vl, Math.min(vw - w - 8, v)), oben = Math.max(8, document.querySelector('.zeile').getBoundingClientRect().bottom + 8), my = v => Math.max(oben, Math.min(vh - h - 8, v));
   // Von allen Seiten die nehmen, die Platz hat und die wenigsten anderen Bauteile verdeckt
   const andere = [...document.querySelectorAll('#stock [data-obj]')].filter(e => e !== z).map(e => e.getBoundingClientRect()), mitteX = mx(q.left + q.width / 2 - w / 2), mitteY = my(q.top + q.height / 2 - 40);
-  const orte = [[q.right + 10, mitteY], [q.left - w - 10, mitteY], [mitteX, q.bottom + 10], [mitteX, q.top - h - 10]].map(([x, y]) => [x, y, (x < 8 || x + w > vw - 8 ? 1000 : 0) + (y < oben || y + h > vh - 8 ? 100 : 0) + andere.filter(r => r.left < x + w && r.right > x && r.top < y + h && r.bottom > y).length]);
+  const orte = [[q.right + 10, mitteY], [q.left - w - 10, mitteY], [mitteX, q.bottom + 10], [mitteX, q.top - h - 10]].map(([x, y]) => [x, y, (x < vl || x + w > vw - 8 ? 1000 : 0) + (y < oben || y + h > vh - 8 ? 100 : 0) + andere.filter(r => r.left < x + w && r.right > x && r.top < y + h && r.bottom > y).length]);
   let [x, y] = orte.reduce((a, o) => o[2] < a[2] ? o : a); x = mx(x); y = Math.max(oben, y);
   b.style.left = x + scrollX + 'px'; b.style.top = y + scrollY + 'px';
 }
@@ -74,4 +74,4 @@ document.addEventListener('change', e => { const d = e.target.dataset.popreg; if
 document.addEventListener('input', e => { if (e.target.dataset.popreg) popLive(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && U.pop) popZu(); });
 document.addEventListener('pointerdown', e => { if (U.pop && !e.target.closest('#simpop,[data-obj],[data-teil],#toast')) popZu(); });
-addEventListener('resize', () => { if (U.pop) popOrt(); });
+addEventListener('resize', () => { if (typeof U !== 'undefined' && U.pop) popOrt(); });

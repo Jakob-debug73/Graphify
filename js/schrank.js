@@ -51,14 +51,14 @@ function streifen(i) {
 }
 
 function seiteSchrank() {
-  if (U.draht) return seiteDraht();
+  if (U.draht === 'k') return seiteKasten(); if (U.draht) return seiteDraht();
   const pl = schrankPlatz(), offen = offeneSchiene(), i = P.cab.items.find(x => x.id === U.sel);
   return `<div class="hinweis">${P.cab.bau === 'AT' ? 'Aufbau nach österreichischem Muster: Nachzählerteil oben, drei Zählerplätze, plombierter Vorzählerteil unten. Je nach Bundesland und Netzbetreiber liegt der Vorzählerteil auch oben. ' : ''}Diese Planung ersetzt keine Fachplanung. Eine Elektrofachkraft muss den Schrank prüfen und anschließen, und der Netzbetreiber gibt Zählerplatz, Hauptsicherung und Überspannungsschutz vor.</div>
-  <div class="spalten"><section>${umschalter()}<div class="leiste"><button class="haupt" data-act="autoSchrank">Automatisch bestücken</button>
+  <div class="spalten ${U.voll ? 'voll' : ''} ${U.vollListe ? 'mitliste' : ''}"><section>${umschalter()}<div class="leiste cabwerk"><button class="haupt" data-act="autoSchrank">Automatisch bestücken</button>
     <select id="feldneu" data-in="feldNeu" aria-label="Feld hinzufügen" style="width:auto"><option value="">+ Feld …</option><option value="V">Verteilerfeld</option><option value="Z">Zählerfeld</option><option value="K">Kommunikationsfeld</option></select>
-    <select id="cabrows" data-in="cabRows" aria-label="Schrankhöhe" style="width:auto">${P.cab.bau === 'AT' ? [3, 4, 5, 6].map(r => `<option value="${r}" ${r === P.cab.nzr ? 'selected' : ''}>${r} Nachzählerreihen, ${(r + 5) * 150} mm</option>`).join('') : [7, 8, 9].map(r => `<option value="${r}" ${r === P.cab.rows ? 'selected' : ''}>${r} Reihen, ${r * 150} mm</option>`).join('')}</select>
+    <select id="cabrows" data-in="cabRows" aria-label="Schrankhöhe" style="width:auto">${P.cab.bau === 'AT' ? [1, 2, 3, 4, 5, 6].map(r => `<option value="${r}" ${r === P.cab.nzr ? 'selected' : ''}>${mz(r, 'Nachzählerreihe', 'Nachzählerreihen')}, ${(r + 5) * 150} mm</option>`).join('') : [7, 8, 9].map(r => `<option value="${r}" ${r === P.cab.rows ? 'selected' : ''}>${r} Reihen, ${r * 150} mm</option>`).join('')}</select>
     ${P.cab.items.length ? '<button data-act="schrankLeer">Schrank leeren</button>' : ''}${P.cab.bau !== P.land ? `<button data-act="schrankNeu">Auf ${P.land === 'AT' ? 'österreichischen' : 'deutschen'} Aufbau umstellen</button>` : ''}</div>
-    <div class="schrankwrap">${schrankSvg()}</div>${legende()}
+    ${zoomLeiste()}<div class="schrankwrap">${schrankSvg()}</div>${legende()}
     <div class="leiste" style="margin-top:10px">${P.cab.fields.map((F, f) => `<span class="chip">${f + 1}. ${F.t === 'Z' ? (P.cab.bau === 'AT' ? (F.zp ? 'Zählerplatz' : 'Reserveplatz') : 'Zählerfeld') : F.t === 'V' ? 'Verteilerfeld' : 'Kommunikationsfeld'}${F.t === 'V' ? `<button data-act="apz" data-f="${f}" title="Die unteren 300 mm für den Netzbetreiber oder Kommunikation freihalten">${F.apz ? 'APZ entfernen' : 'APZ unten'}</button>` : ''}<button data-act="feldWeg" data-f="${f}" aria-label="Feld ${f + 1} entfernen">Entfernen</button></span>`).join('')}</div>
   </section><aside class="feld seite">
     <h2>${pl.res} % Reserve</h2><div class="balken"><i style="width:${pl.ges ? pl.bel / pl.ges * 100 : 0}%"></i></div><p class="leise" style="margin-top:6px">${zahl(pl.bel)} von ${pl.ges} Teilungseinheiten im Verteilerfeld belegt.</p>
@@ -67,10 +67,10 @@ function seiteSchrank() {
     <h3>Bauteile</h3><p class="leise">In den Schrank ziehen oder antippen.</p><div class="stapel teile">${Object.entries(TEIL).filter(([k]) => k !== 'knx').map(([k, t]) => `<button data-neu="${k}">${bauteilMini(k)}<span>${t.n}</span><span class="leise">${zahl(t.te)} TE</span></button>`).join('')}</div>
   </aside></div>`;
 }
-const umschalter = () => { const n = P.cab.items.filter(i => S.aus.has(i.id)).length; return `<div class="leiste"><button data-act="cabModus" data-m="" aria-pressed="${!U.draht}">Bauteile bestücken</button><button data-act="cabModus" data-m="1" aria-pressed="${!!U.draht}">Verkabelung</button>${n ? `<button data-act="alleEin">${mz(n, 'Schalter ist aus', 'Schalter sind aus')}, alle einschalten</button>` : '<span class="leise">FI und Sicherungen am Hebel antippen, um sie zu schalten.</span>'}</div>`; };
+const umschalter = () => { const n = P.cab.items.filter(i => S.aus.has(i.id)).length; return `<div class="leiste"><button data-act="cabModus" data-m="" aria-pressed="${!U.draht}">Bauteile bestücken</button><button data-act="cabModus" data-m="1" aria-pressed="${U.draht === '1'}">Verkabelung</button><button data-act="cabModus" data-m="k" aria-pressed="${U.draht === 'k'}">Kasten suchen</button>${n ? `<button data-act="alleEin">${mz(n, 'Schalter ist aus', 'Schalter sind aus')}, alle einschalten</button>` : '<span class="leise">FI und Sicherungen am Hebel antippen, um sie zu schalten.</span>'}</div>`; };
 function seiteDraht() {
   const m = []; pruefeDraht((s, t, x) => m.push([s, x])); const f = m.filter(x => x[0] === 'f');
-  return `<div class="hinweis">Nur zum Planen und Üben. Den echten Zählerkasten darf nur eine befugte Elektrofachkraft verdrahten.</div><div class="spalten"><section>${umschalter()}
+  return `<div class="hinweis">Nur zum Planen und Üben. Den echten Zählerkasten darf nur eine befugte Elektrofachkraft verdrahten.</div><div class="spalten ${U.voll ? 'voll' : ''} ${U.vollListe ? 'mitliste' : ''}"><section>${umschalter()}${zoomLeiste()}
     <div class="schrankwrap">${schrankSvg(false, true)}</div>
     <div class="feld" style="margin-top:12px"><h2>${!P.cab.wires.length ? 'Noch keine Leitungen' : f.length ? `${f.length} Fehler in der Verkabelung` : P.cab.echt ? 'Verkabelung ohne Fehler' : 'Verkabelung wird noch nicht geprüft'}</h2>${m.map(([s, x]) => `<div class="meld"><i class="${s}">${s === 'f' ? 'Fehler' : 'Hinweis'}</i><span>${esc(x)}</span></div>`).join('')}</div>${legende()}
   </section><aside class="feld seite">${drahtPanel()}</aside></div>`;
@@ -88,14 +88,14 @@ function drahtZiehen(e) {
   const k = e.target.closest('#main [data-kl]'), w = e.target.closest('#main [data-draht]');
   if (!k) { if (w) { U.sel = w.dataset.draht; U.kl = ''; zeichne(); return true; } if (e.target.closest('#schrank') && (U.kl || U.sel)) { U.kl = ''; U.sel = ''; zeichne(); } return false; }
   const t = k.dataset.kl; if (U.kl && U.kl !== t) { verbindeKlemmen(U.kl, t); return true; }
-  const war = U.kl === t, a = klemmPos(t), b = document.getElementById('schrank').getBoundingClientRect(), st = [e.clientX, e.clientY]; let weit = false;
-  ziehe(e, ev => { if (!weit && Math.hypot(ev.clientX - st[0], ev.clientY - st[1]) < 7) return; weit = true; document.getElementById('ziehdraht')?.setAttribute('d', `M${a.x} ${a.y}L${ev.clientX - b.left} ${ev.clientY - b.top}`); },
+  const war = U.kl === t, a = klemmPos(t), b = document.getElementById('schrank').getBoundingClientRect(), st = [e.clientX, e.clientY], sk = schrankSkala(); let weit = false;
+  ziehe(e, ev => { if (!weit && Math.hypot(ev.clientX - st[0], ev.clientY - st[1]) < 7) return; weit = true; document.getElementById('ziehdraht')?.setAttribute('d', `M${a.x} ${a.y}L${(ev.clientX - b.left) / sk} ${(ev.clientY - b.top) / sk}`); },
     (ab, ev) => { if (ab) return zeichne(); if (!weit) { U.kl = war ? '' : t; U.sel = ''; return zeichne(); } const z = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-kl]')?.dataset.kl; U.kl = ''; if (z && z !== t) verbindeKlemmen(t, z); else zeichne(); });
   return true;
 }
 function schrankOrt(e, i, dx = 0) {
-  const svg = document.getElementById('schrank'); if (!svg) return null; const b = svg.getBoundingClientRect(), x = e.clientX - b.left - dx, y = e.clientY - b.top;
-  if (e.clientX < b.left || e.clientX > b.right || y < 0 || y > b.height) return null;
+  const svg = document.getElementById('schrank'); if (!svg) return null; const b = svg.getBoundingClientRect(), sk = schrankSkala(), x = (e.clientX - b.left - dx) / sk, y = (e.clientY - b.top) / sk;
+  if (e.clientX < b.left || e.clientX > b.right || y < 0 || y * sk > b.height) return null;
   const f = klemme(Math.floor((x + breite(i) * TE / 2 - 10) / (FB + FG)), 0, P.cab.fields.length - 1), r = klemme(Math.floor((y - 30) / RH), 0, P.cab.rows - 1);
   return { f, r, x: klemme(Math.round((x - feldX(f)) / TE * 2) / 2, 0, 12 - breite(i)) };
 }
@@ -104,13 +104,13 @@ function schrankZiehen(e) {
   if (U.draht) return drahtZiehen(e);
   const nb = e.target.closest('[data-neu]'), tg = e.target.closest('#main [data-teil]'); if (!nb && !tg) return false;
   const vor = JSON.stringify(P), alt = tg && P.cab.items.find(i => i.id === tg.dataset.teil), i = alt || { id: 'neu', k: nb.dataset.neu, ...(nb.dataset.dev ? { dev: nb.dataset.dev } : {}) };
-  const start = [e.clientX, e.clientY], dx = tg ? e.clientX - tg.getBoundingClientRect().left : breite(i) * TE / 2; let bewegt = false, geist, ort = null;
+  const start = [e.clientX, e.clientY], sk = schrankSkala(), dx = tg ? e.clientX - tg.getBoundingClientRect().left : breite(i) * TE * sk / 2; let bewegt = false, geist, ort = null;
   ziehe(e, ev => {
     if (!bewegt && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 6) return;
-    if (!bewegt) { bewegt = true; geist = document.createElement('div'); geist.className = 'geist'; geist.textContent = i.dev ? geraet(i.dev).name : TEIL[i.k].n; geist.style.width = breite(i) * TE + 'px'; document.body.append(geist); }
+    if (!bewegt) { bewegt = true; geist = document.createElement('div'); geist.className = 'geist'; geist.textContent = i.dev ? geraet(i.dev).name : TEIL[i.k].n; geist.style.width = breite(i) * TE * sk + 'px'; document.body.append(geist); }
     ort = schrankOrt(ev, i, dx); const ok = ort && passt(i, ort.f, ort.r, ort.x), b = document.getElementById('schrank').getBoundingClientRect();
     geist.style.background = ok ? '' : ort ? '#b3261e' : '#58635c';
-    geist.style.left = (ort ? b.left + feldX(ort.f) + ort.x * TE : ev.clientX - dx) + 'px'; geist.style.top = (ort ? b.top + 30 + ort.r * RH + RH / 2 - 20 : ev.clientY - 20) + 'px';
+    geist.style.left = (ort ? b.left + (feldX(ort.f) + ort.x * TE) * sk : ev.clientX - dx) + 'px'; geist.style.top = (ort ? b.top + (30 + ort.r * RH + RH / 2) * sk - 20 : ev.clientY - 20) + 'px';
   }, abbruch => {
     geist?.remove(); if (abbruch) return;
     if (!bewegt) { if (alt) { U.sel = alt.id; if (e.target.closest('[data-hebel]')) schalteTeil(alt.id); else zeichne(); } return; }

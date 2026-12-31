@@ -105,6 +105,7 @@ const AIR_ = 'Miniserver mit Air-Funk oder eine Air Base Extension';
 function infoLuft(e, name) { return / air\b/i.test(name) ? [e[0], [...new Set(e[1].flatMap(b => b === MS_ ? [AIR_] : b === TREE_ ? ['Strom, je nach Modell aus Batterie, 24 V oder 230 V'] : [b]))], e[2]] : e; }
 // Bauteil aus Material, Stückliste oder Katalog
 function infoTeil(id) {
+  const kk = id.startsWith('kasten ') && kastenVon(id); if (kk) return { n: 'Zählerkasten ' + kk.nr, u: kk.her + ', ' + kk.land.join(', '), e: ['Zählerkasten: Schrank für Stromzähler, Sicherungen und Steuerung.', ['Zuleitung vom Netzbetreiber', 'Freigabe deines Netzbetreibers', 'Platz an der Wand, ' + kk.bau.map(b => b === 'AP' ? 'Aufputz' : 'Unterputz, also eine Nische').join(' oder '), 'Einbau durch eine befugte Elektrofachkraft'], 'Nimmt Zähler, FI, Sicherungen und die Smart-Home-Geräte auf und schützt vor Berührung.'], w: [`${mz(kk.zp, 'Zählerplatz', 'Zählerplätze')}, ${mz(kk.nzr, 'Nachzählerreihe', 'Nachzählerreihen')}`, `${kk.teFest ? '' : 'Etwa '}${kk.te} Teilungseinheiten`] };
   const n = normTeil(id); if (n) { const e = INFO_TEIL[n.typ === FILS ? 'fils' : n.typ === FI ? 'fi' : n.w.p?.startsWith('3') || n.w.p === '4-polig' ? 'ls3' : 'ls']; return { n: n.n, u: [n.h, n.nr].filter(Boolean).join(', '), e, w: infoWerte(n.w) }; }
   if (Object.hasOwn(PROD, id)) { const p = PROD[id], lox = p.sys === 'lox', e = /nano 2 relay/i.test(p.n) ? NANO2 : p.ms ? INFO_LOX.ms : (lox ? INFO_LOX : INFO_KNX)[p.t]; return e && { n: p.n, u: [lox ? 'Loxone' : 'MDT', id].join(', '), e: lox ? infoLuft(e, p.n) : e, w: infoProd(p) }; }
   const t = alleTeile().find(t => pid(t) === id); if (!t) return null; if (t.k) return { n: t.n, u: '', e: INFO_TEIL[t.k], w: [] };
@@ -142,7 +143,7 @@ const infoZiel = z => { const e = z.closest?.('[data-info],[data-teil],#planbox 
 const INFOW = { id: '', warte: '', t: 0, fest: false, x: 0, y: 0 };
 function infoZeig(id, ort, fest) {
   const x = infoVon(id); if (!x) return infoZu(); let b = el('info'); if (!b) { b = document.createElement('div'); b.id = 'info'; b.setAttribute('role', 'tooltip'); document.body.append(b); }
-  INFOW.id = id; INFOW.fest = !!fest; b.className = fest ? 'fest' : ''; b.innerHTML = (fest ? '<button class="iweg" data-infozu aria-label="Schließen">×</button>' : '') + infoHtml(x); b.hidden = false;
+  INFOW.id = id; INFOW.fest = !!fest; INFOW.seit = performance.now(); b.className = fest ? 'fest' : ''; b.innerHTML = (fest ? '<button class="iweg" data-infozu aria-label="Schließen">×</button>' : '') + infoHtml(x); b.hidden = false;
   const w = b.offsetWidth, h = b.offsetHeight, W = document.documentElement.clientWidth, H = innerHeight, r = ort; let l = r.right + 12; if (l + w > W - 8) l = r.left - w - 12; if (l < 8) l = klemme((r.left + r.right) / 2 - w / 2, 8, Math.max(8, W - w - 8)); const neben = l >= r.right || l + w <= r.left; let t = neben ? r.top + (r.bottom - r.top) / 2 - h / 2 : r.bottom + 10 + h < H ? r.bottom + 10 : r.top - h - 10; b.style.left = l + 'px'; b.style.top = klemme(t, 8, Math.max(8, H - h - 8)) + 'px';
 }
 function infoZu() { clearTimeout(INFOW.t); INFOW.warte = INFOW.id = ''; INFOW.fest = false; const b = el('info'); if (b) b.hidden = true; }
@@ -157,7 +158,7 @@ const infoUeber = e => {
 document.addEventListener('pointerover', infoUeber);
 document.addEventListener('pointerdown', e => { if (!e.target.closest?.('#info,[data-info]')) infoZu(); }, true);
 // nach dem Scrollen zählt die nächste Mausbewegung wieder als Draufgehen
-document.addEventListener('scroll', e => { if (!e.target.closest?.('#info')) { infoZu(); INFOW.neu = true; } }, true);
+document.addEventListener('scroll', e => { if (!e.target.closest?.('#info') && !(INFOW.fest && performance.now() - INFOW.seit < 400)) { infoZu(); INFOW.neu = true; } }, true);
 document.addEventListener('focusin', e => { const b = e.target.closest?.('button[data-info]'); if (b && b.matches(':focus-visible') && !INFOW.fest) infoZeig(b.dataset.info, b.getBoundingClientRect()); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && INFOW.id) { e.stopPropagation(); e.preventDefault(); infoZu(); } }, true);
 document.addEventListener('click', e => { if (e.target.closest('[data-infozu]')) return infoZu(); const b = e.target.closest('button[data-info]'); if (b) { e.stopPropagation(); INFOW.fest && INFOW.id === b.dataset.info ? infoZu() : infoZeig(b.dataset.info, b.getBoundingClientRect(), true); } }, true);
