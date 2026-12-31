@@ -16,7 +16,7 @@ function symbol(o, sim) {
   if (t === 'pir') g = '<circle class="l" r="19"/><path class="o" d="M-11 5a12 12 0 0 1 22 0M-5 9a6 6 0 0 1 10 0"/>';
   if (!g) g = '<rect class="l" x="-20" y="-20" width="40" height="40"/>';
   const an = (sim ? U.pop : U.sel) === o.id, na = d ? o.name : `${r.name}, ${o.name}`;
-  return `<g class="sy ${ein ? 'ein' : ''} ${an ? 'an' : ''} ${sim ? '' : 'zieh'}" data-obj="${o.id}" ${sim ? 'style="cursor:pointer"' : ''} transform="translate(${x} ${y})"><title>${esc(na)}</title><circle r="32" fill="transparent"/>${g}</g>`;
+  return `<g class="sy ${ein ? 'ein' : ''} ${an ? 'an' : ''} ${sim ? '' : 'zieh'}" data-obj="${o.id}" ${sim ? 'style="cursor:pointer"' : ''} transform="translate(${x} ${y})" aria-label="${esc(na)}"><circle r="32" fill="transparent"/>${g}</g>`;
 }
 const raumHell = r => { const l = P.points.filter(p => p.room === r.id && (p.t === 'licht' || p.t === 'dim') && punktEin(p)); return Math.min(1, l.reduce((s, p) => s + (p.t === 'dim' ? S.pt[p.id].wert / 100 : S.pt[p.id].on ? 1 : 0), 0)); };
 
@@ -56,7 +56,7 @@ function hausInfo(F, R) {
       <label>Name<input id="pn" data-in="feld" data-art="points" data-f="name" value="${esc(p.name)}"></label>
       ${PUNKT[p.t].w ? `<label>Leistung in Watt<input id="pw" type="number" min="0" data-in="feld" data-art="points" data-f="w" value="${p.w}"></label>` : ''}
       ${p.t !== 'fen' ? `<label>Stromkreis<select id="pls" data-in="feld" data-art="points" data-f="ls"><option value="">Noch keiner</option>${ls.map(i => `<option value="${i.id}" ${p.ls === i.id ? 'selected' : ''}>${esc(teilName(i))}</option>`).join('')}</select></label>` : ''}</div>
-      <h3>Kanal</h3><p>${k ? `${esc(k.d.name)}, ${kanalName(k.c)} <button data-act="geh" data-tab="geraete" data-id="${k.d.id}">Öffnen</button>` : 'Noch nicht zugeordnet. „Automatisch planen“ erledigt das.'}</p>
+      ${infoFeld(p.id)}<h3>Kanal</h3><p>${k ? `${esc(k.d.name)}, ${kanalName(k.c)} <button data-act="geh" data-tab="geraete" data-id="${k.d.id}">Öffnen</button>` : 'Noch nicht zugeordnet. „Automatisch planen“ erledigt das.'}</p>
       ${ga.length ? `<h3>Gruppenadressen</h3><table>${ga.map(g => `<tr><td class="adr">${esc(g.a)}</td><td>${esc(g.name)}</td></tr>`).join('')}</table>` : ''}
       <p style="margin-top:14px"><button class="weg" data-act="loePunkt" data-id="${p.id}">Löschen</button></p>`;
   }

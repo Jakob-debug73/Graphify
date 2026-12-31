@@ -37,7 +37,7 @@ function popHtml(o) {
     else { const l = Object.entries(o.ch).map(([c, p]) => [c, punkt(p)]).filter(([, p]) => p); h = l.map(([c, p]) => `<div class="obj"><b>${kanalName(c)}: ${esc(raum(p.room).name)}, ${esc(p.name)}</b> <span class="leise" data-popst="${p.id}"></span>${popSteuer(p)}</div>`).join(''); }
     if (i) h += `<p style="margin:10px 0 0"><button data-pop="strom:${i.id}" data-popstrom="${i.id}"></button></p>`;
   }
-  return `<div class="popk"><h2>${esc(o.name)}</h2><button data-pop="zu" aria-label="Schließen">×</button></div><p class="leise">${r ? esc(r.name) + ', ' : ''}<b data-popst="${o.id}"></b></p>${h}`;
+  return `<div class="popk"><h2>${esc(o.name)}</h2>${infoKnopf(o.id)}<button data-pop="zu" aria-label="Schließen">×</button></div><p class="leise">${r ? esc(r.name) + ', ' : ''}<b data-popst="${o.id}"></b></p>${h}`;
 }
 function popOrt() {
   const b = el('simpop'), z = document.querySelector(`#stock [data-obj="${U.pop}"]`) || document.querySelector(`#simschrank [data-teil="${P.cab.items.find(i => i.dev === U.pop)?.id}"]`); if (!z) return popZu();

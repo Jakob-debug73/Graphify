@@ -238,11 +238,11 @@ function h3Leiste() {
   el('h3pad').hidden = !!b || H3.modus !== 'gehen'; el('h3unten').classList.toggle('schmal', !el('h3pad').hidden);
 }
 function h3KarteHtml() {
-  const id = H3.sel, o = mObj(id), kopf = (n, r) => `<div class="popk"><h2>${esc(n)}</h2>${h3k('weg', '×', '', 'aria-label="Schließen"')}</div>${r ? `<p class="leise">${esc(r)}</p>` : ''}`;
+  const id = H3.sel, o = mObj(id), kopf = (n, r) => `<div class="popk"><h2>${esc(n)}</h2>${mInfo(id) ? infoKnopf(id) : ''}${h3k('weg', '×', '', 'aria-label="Schließen"')}</div>${r ? `<p class="leise">${esc(r)}</p>` : ''}`;
   if (H3.bank) return bankKarte();
   if (id.startsWith('boden:')) { const r = raum(id.slice(6)); return r ? `${kopf(r.name, `${zahl(r.w)} × ${zahl(r.h)} m`)}${h3k('hinein:' + r.id, 'Hier hineingehen', 'haupt')}` + h3SpielHtml() : ''; }
   if (id === 'spiel') return `<div class="popk"><h2>Selbst installieren</h2>${h3k('weg', '×', '', 'aria-label="Schließen"')}</div>` + h3SpielHtml().replace('<h3>Selbst installieren</h3>', '');
-  if (id === 'schrank') return kopf('Zählerkasten', 'Sicherungen und FI ein- und ausschalten') + `<div class="h3ls">${P.cab.items.filter(i => ['fi', 'ls', 'ls3', 'hs'].includes(i.k)).map(i => `<button data-h3="ls:${i.id}" aria-pressed="${!S.aus.has(i.id)}"><i>${h3Teil(i)}</i><span>${esc(teilName(i))}<small>${esc([i.her, i.amp].filter(Boolean).join(', '))}</small></span><b>${S.aus.has(i.id) ? 'Aus' : 'Ein'}</b></button>`).join('') || '<p>Der Zählerkasten ist noch leer.</p>'}</div>`;
+  if (id === 'schrank') return kopf('Zählerkasten', 'Sicherungen und FI ein- und ausschalten') + `<div class="h3ls">${P.cab.items.filter(i => ['fi', 'ls', 'ls3', 'hs'].includes(i.k)).map(i => `<button data-h3="ls:${i.id}" aria-pressed="${!S.aus.has(i.id)}"><i>${h3Teil(i)}</i><span data-info="${i.id}">${esc(teilName(i))}<small>${esc([i.her, i.amp].filter(Boolean).join(', '))}</small></span><b>${S.aus.has(i.id) ? 'Aus' : 'Ein'}</b></button>`).join('') || '<p>Der Zählerkasten ist noch leer.</p>'}</div>`;
   if (!o) return H3.modus === 'oben' && !id ? '' : '';
   const r = raum(o.room), offen = istOffen(id); let h = kopf(o.name, r.name + (offen ? ', ausgebaut' : ', ' + (o.klemmdose ? 'geschlossen' : popZustand(o))));
   if (!offen && !o.klemmdose) {
@@ -252,6 +252,7 @@ function h3KarteHtml() {
   return h + h3k('bank:' + id, offen ? 'Jetzt einbauen' : o.klemmdose ? 'Öffnen und klemmen' : 'Herausnehmen und verkabeln', 'haupt breit');
 }
 const h3Teil = (i, h = 62) => { const w = breite(i) * TE; return `<svg class="schrank" width="${Math.round(w * h / TH)}" height="${h}" viewBox="-1 -1 ${w + 1} ${TH + 2}" aria-hidden="true">${VERLAUF}${bauteilBild(i, S.aus.has(i.id))}</svg>`; };
+const mInfo = id => !!(punkt(id) || geraet(id));
 const h3SpielHtml = () => `<h3>Selbst installieren</h3><p>Im Rohbau ist alles ausgebaut. Du schließt jede Leuchte, jeden Schalter und jede Dose selbst an. Ein neuer Rohbau beginnt wieder bei 0 Punkten.</p><div class="popz">${h3k('rohbau', 'Rohbau starten')}${mAlle().some(o => istOffen(o.id)) ? h3k('montiert', 'Alles fertig montieren') : ''}</div>`;
 function h3Karte() {
   const k = el('h3karte'), a = document.activeElement; let h = h3KarteHtml(); if (!h && !H3.sel && H3.modus === 'oben' && innerWidth > 800) h = `<h2>Haus in 3D</h2><p>Ziehen dreht das Haus, das Mausrad zoomt. Tippe auf ein Bauteil, um es zu bedienen oder herauszunehmen. Tippe auf den Boden, um den Raum zu betreten.</p>${h3SpielHtml()}<p class="leise">Nur zum Üben. Echte Arbeiten an der Elektroanlage macht eine Elektrofachkraft.</p>`;
