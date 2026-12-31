@@ -9,6 +9,7 @@ Start: `index.html` im Browser öffnen. Es gibt keinen Build-Schritt.
 - `js/kabel.js` Verkabelung im Zählerschrank, `js/auswahl.js` Materialauswahl und Fotos, `js/suche.js` Bauteilsuche
 - `bilder/` Bildbögen: `m` = MDT (8 × 8 je 160 px), `k` = knx.org (10 × 10 je 96 px). Die Fotos gehören den Herstellern und sind nur für die private App.
 - `js/bedienfeld.js` Bedienfeld neben dem angetippten Bauteil in der Simulation
+- `js/schutz.js` Aussehen von FI, LS und FI/LS je Marke (ABB, Eaton, Hager, Schneider Electric, Siemens), auch im 3D-Zählerkasten
 - `js/haus3d.js` Haus in 3D (Rundblick, Durchgehen, Werkbank zum Selberinstallieren), `js/montage.js` Regeln dafür: welche Ader wohin gehört, Fehler, Punkte. Der Übungsstand (`bau3d`) ändert Plan, Schrank und Simulation nicht.
 - `js/three.js` three.js r159 (MIT-Lizenz), wird erst beim Öffnen der 3D-Ansicht geladen
 - `js/loxprodukte.js` Produkte und Nettopreise aus dem Loxone-Shop, `js/lox.js` Loxone-Geräte, Bausteine, automatische Planung und virtueller Miniserver, `js/programm.js` Programmieroberfläche mit Live-Test

@@ -118,12 +118,27 @@ function h3Bauen() {
     }
   }
   for (const r of rs) { const d = mDosen(r.id); if (!d.length) continue; const w = wandVon(r, d[0]), L = w.s < 2 ? r.w : r.h, q = neu(r.id, h3Ort(r, w.s, klemme(w.c, .2, L - .2), 2.28)), k = new T3.Group(); q.add(k); dinge.id[r.id].kopf = k; h3box(k, .12, .12, .02, '#e6e6df', 0, 0, .01); for (const x of [-1, 1]) for (const y of [-1, 1]) h3rund(k, .006, .004, '#9aa09c', x * .045, y * .045, .021, 1); treff(r.id, q, .32, .3, .18, 0, 0, .05); }
-  const kz = h3Kasten(fid, tueren); if (kz) { const q = neu('schrank', h3Ort(kz.r, kz.s, kz.c, 1.15)); h3box(q, .85, 1.5, .2, '#eef0ee', 0, 0, .1); h3box(q, .4, 1.42, .015, '#fafbfa', -.205, 0, .205); h3box(q, .4, 1.42, .015, '#fafbfa', .205, 0, .205); h3box(q, .02, .1, .02, '#59625d', -.03, 0, .22); const b = h3text('Zählerkasten', .5, '#0b5c34'); b.position.set(0, .55, .215); q.add(b); treff('schrank', q, .95, 1.6, .3, 0, 0, .12); }
+  const kz = h3Kasten(fid, tueren); if (kz) { const q = neu('schrank', h3Ort(kz.r, kz.s, kz.c, 1.15)); const svg = h3KastenSvg(), h = 1.5, b = Math.min(1.5, h * svg.w / svg.h); h3box(q, b + .06, h + .06, .12, '#eef0ee', 0, 0, .06); for (const x of [-1, 1]) { h3box(q, .03, h + .06, .2, '#dfe3e0', x * (b / 2 + .015), 0, .1); h3box(q, b + .06, .03, .2, '#dfe3e0', 0, x * (h / 2 + .015), .1); } const f = dinge.front = new T3.Mesh(new T3.PlaneGeometry(b, h), new T3.MeshBasicMaterial({ color: '#c9cec9' })); f.position.z = .135; q.add(f); dinge.frontB = b; h3Front(); treff('schrank', q, b + .1, 1.6, .3, 0, 0, .1); }
   // offene Stellen: Loch mit losen Adern und gelber Punkt
   for (const [id, D] of Object.entries(dinge.id)) { if (!D.kopf) continue; const o = mObj(id), oben = o && ['mitte', 'decke'].includes(o.klemmdose ? '' : einbauort(o)), z = new T3.Group(); z.visible = false; (D.kopf.parent).add(z); z.position.copy(D.kopf.position); if (oben) z.rotation.x = Math.PI / 2;
     h3rund(z, .034, .006, '#3b2c22', 0, 0, .004, 1); mAdern(o).slice(0, 5).forEach((a, i) => { const x = (i - 1.5) * .016, k = h3rund(z, .0035, .09, MADER[mFarbe(a)][1], x, -.02, .035); k.rotation.set(.9, 0, x * 9); }); D.offen = z;
     D.punkt = new T3.Sprite(new T3.SpriteMaterial({ map: h3Punkt(), depthTest: false, transparent: true })); D.punkt.scale.set(.26, .26, 1); D.punkt.position.copy(D.kopf.position); D.punkt.position[oben ? 'y' : 'z'] += oben ? -.3 : .16; D.kopf.parent.add(D.punkt); D.punkt.renderOrder = 5; }
   h3Zustand();
+}
+// Der offene Zählerkasten zeigt dieselbe Zeichnung wie der Schrankplaner, als Bild auf der Fläche
+function h3KastenSvg() {
+  const a = bauteilBild.ohneFoto, F = { ink: '#17201b', blatt: '#fbfbf8', linie: '#d5d8d1', leise: '#58635c', rotbg: '#fbe9e7', gelbbg: '#fff3cf', schiene: '#b9c0bb', gelb: '#ffc21a', wahl: '#e3f0e7', gruen: '#0b6b3b' }; bauteilBild.ohneFoto = true; let s; try { s = schrankSvg(true, false); } finally { bauteilBild.ohneFoto = a; }
+  const [, w, h] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(s); return { w: +w, h: +h, s: s.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif" ').replace(/light-dark\(([^,]+),[^)]+\)/g, '$1').replace(/var\(--(\w+)\)/g, (_, k) => F[k] || '#888').replace(/ (tabindex|role|aria-[\w-]+|data-[\w-]+)="[^"]*"/g, '') };
+}
+const h3FrontSig = () => [...S.aus].join() + P.cab.fields.length + P.cab.rows + P.cab.items.map(i => [i.id, i.f, i.r, i.x, i.her, i.amp, i.pn]).join();
+function h3Front() {
+  const D = h3dinge, f = D.front; if (!f) return; const q = h3KastenSvg(), sig = D.frontSig = h3FrontSig(), bild = new Image(); bild.onload = () => { if (!H3.auf || h3dinge !== D || D.frontSig !== sig) return; const k = Math.min(2, 2048 / Math.max(q.w, q.h)); const t = h3blatt(Math.round(q.w * k), Math.round(q.h * k), (c, w, h) => { c.fillStyle = '#eef0ec'; c.fillRect(0, 0, w, h); c.drawImage(bild, 0, 0, w, h); }); f.material.map?.dispose(); f.material.map = t; f.material.color.set('#ffffff'); f.material.needsUpdate = true; D.frontDa = true; };
+  bild.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(q.s.replace(/width="[\d.]+" height="[\d.]+" viewBox="0 0/, `width="${q.w * 2}" height="${q.h * 2}" viewBox="0 0`)); D.frontMass = q;
+}
+// Bauteil unter dem Finger im offenen Zählerkasten
+function h3ImKasten(s) {
+  const f = h3dinge.front, t = f && s.intersectObject(f)[0]; if (!t) return null; const q = h3dinge.frontMass, x = t.uv.x * q.w, y = (1 - t.uv.y) * q.h; massstab(false);
+  return P.cab.items.find(i => SCHALTER.includes(i.k) && x >= feldX(i.f) + i.x * TE && x <= feldX(i.f) + (i.x + breite(i)) * TE && y >= teilY(i) && y <= teilY(i) + TH);
 }
 const h3Schein = () => h3blatt(128, 128, c => { const v = c.createRadialGradient(64, 64, 2, 64, 64, 64); v.addColorStop(0, 'rgba(255,255,255,.85)'); v.addColorStop(.35, 'rgba(255,255,255,.28)'); v.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = v; c.fillRect(0, 0, 128, 128); });
 const h3Punkt = () => h3blatt(64, 64, c => { c.fillStyle = '#17201b'; c.beginPath(); c.arc(32, 32, 28, 0, 7); c.fill(); c.fillStyle = '#ffc21a'; c.beginPath(); c.arc(32, 32, 23, 0, 7); c.fill(); c.fillStyle = '#17201b'; c.beginPath(); c.moveTo(36, 12); c.lineTo(20, 36); c.lineTo(31, 36); c.lineTo(27, 53); c.lineTo(44, 28); c.lineTo(33, 28); c.closePath(); c.fill(); });
@@ -132,7 +147,7 @@ const h3Sig = () => U.floor + JSON.stringify([P.rooms, P.points.map(p => [p.id, 
 // Zustand aus der Simulation in die Szene übertragen
 function h3Zustand() {
   if (P !== h3alt) { h3alt = P; if (!by(P.floors, U.floor)) U.floor = P.floors[0].id; if (h3Sig() !== h3sig) { H3.sel = ''; H3.bank = null; h3Bauen(); h3Leiste(); return; } }
-  const D = h3dinge, tag = Math.min(1, tageslicht() / 9000), grund = .66 + .32 * tag, oben = H3.modus === 'oben'; h3haus.background = new T3.Color('#51637c').lerp(new T3.Color('#cfe3ee'), tag); D.himmel.intensity = 2.3 + .6 * tag; D.sonne.intensity = .5 + .9 * tag; D.gras.color.set('#6f8768').lerp(new T3.Color('#93aa7c'), tag);
+  const D = h3dinge; if (D.front && D.frontSig !== h3FrontSig()) h3Front(); const tag = Math.min(1, tageslicht() / 9000), grund = .66 + .32 * tag, oben = H3.modus === 'oben'; h3haus.background = new T3.Color('#51637c').lerp(new T3.Color('#cfe3ee'), tag); D.himmel.intensity = 2.3 + .6 * tag; D.sonne.intensity = .5 + .9 * tag; D.gras.color.set('#6f8768').lerp(new T3.Color('#93aa7c'), tag);
   for (const [id, R] of Object.entries(D.raum)) { const h = h3Hell(raum(id)), v = Math.min(1.05, grund + h * .4); R.m.forEach((m, i) => { m.color.set(R.farbe[i]).multiplyScalar(v); if (h) { m.color.g *= 1 - .03 * h; m.color.b *= 1 - .14 * h; } }); R.name.visible = oben; }
   D.decke.forEach(d => d.visible = !oben);
   for (const [id, d] of Object.entries(D.id)) {
@@ -200,6 +215,7 @@ function h3Zeiger() {
 function h3Zoom(d) { if (H3.bank) H3.bank.weit = klemme(H3.bank.weit + d, -.5, .4); else if (H3.modus === 'oben') H3.weit = klemme(H3.weit + d, -1.6, .5); }
 function h3Tipp(e) {
   const s = h3strahl(e), wand = s.intersectObjects(h3dinge.wand.filter(w => !w.weg).map(w => w.g), true)[0]?.distance ?? 99, t = s.intersectObjects(h3dinge.treff, false).filter(x => x.distance < wand + .15).sort((a, b) => a.object.geometry.parameters.width * a.object.geometry.parameters.height - b.object.geometry.parameters.width * b.object.geometry.parameters.height)[0];
+  if (t?.object.userData.id === 'schrank' && H3.modus === 'gehen') { const i = h3ImKasten(s); if (i && (H3.sel === 'schrank' || t.distance < 2)) { H3AKT.ls(i.id); sage(`${teilName(i)} ${S.aus.has(i.id) ? 'aus' : 'ein'}geschaltet.`); H3.sel = 'schrank'; h3Zustand(); return h3Karte(); } }
   if (t) return h3Waehle(t.object.userData.id); const b = s.intersectObjects(h3dinge.boden, false)[0]; if (b && b.distance < wand + .1) { if (H3.modus === 'gehen') return h3Weg_(b.point.x, b.point.z); H3.sel = 'boden:' + b.object.userData.raum; return h3Karte(); }
   H3.sel = ''; h3Karte();
 }
@@ -226,7 +242,7 @@ function h3KarteHtml() {
   if (H3.bank) return bankKarte();
   if (id.startsWith('boden:')) { const r = raum(id.slice(6)); return r ? `${kopf(r.name, `${zahl(r.w)} × ${zahl(r.h)} m`)}${h3k('hinein:' + r.id, 'Hier hineingehen', 'haupt')}` + h3SpielHtml() : ''; }
   if (id === 'spiel') return `<div class="popk"><h2>Selbst installieren</h2>${h3k('weg', '×', '', 'aria-label="Schließen"')}</div>` + h3SpielHtml().replace('<h3>Selbst installieren</h3>', '');
-  if (id === 'schrank') return kopf('Zählerkasten', 'Sicherungen und FI ein- und ausschalten') + `<div class="h3ls">${P.cab.items.filter(i => ['fi', 'ls', 'ls3', 'hs'].includes(i.k)).map(i => `<button data-h3="ls:${i.id}" aria-pressed="${!S.aus.has(i.id)}"><span>${esc(teilName(i))}</span><b>${S.aus.has(i.id) ? 'Aus' : 'Ein'}</b></button>`).join('') || '<p>Der Zählerkasten ist noch leer.</p>'}</div>`;
+  if (id === 'schrank') return kopf('Zählerkasten', 'Sicherungen und FI ein- und ausschalten') + `<div class="h3ls">${P.cab.items.filter(i => ['fi', 'ls', 'ls3', 'hs'].includes(i.k)).map(i => `<button data-h3="ls:${i.id}" aria-pressed="${!S.aus.has(i.id)}"><i>${h3Teil(i)}</i><span>${esc(teilName(i))}<small>${esc([i.her, i.amp].filter(Boolean).join(', '))}</small></span><b>${S.aus.has(i.id) ? 'Aus' : 'Ein'}</b></button>`).join('') || '<p>Der Zählerkasten ist noch leer.</p>'}</div>`;
   if (!o) return H3.modus === 'oben' && !id ? '' : '';
   const r = raum(o.room), offen = istOffen(id); let h = kopf(o.name, r.name + (offen ? ', ausgebaut' : ', ' + (o.klemmdose ? 'geschlossen' : popZustand(o))));
   if (!offen && !o.klemmdose) {
@@ -235,6 +251,7 @@ function h3KarteHtml() {
   }
   return h + h3k('bank:' + id, offen ? 'Jetzt einbauen' : o.klemmdose ? 'Öffnen und klemmen' : 'Herausnehmen und verkabeln', 'haupt breit');
 }
+const h3Teil = (i, h = 62) => { const w = breite(i) * TE; return `<svg class="schrank" width="${Math.round(w * h / TH)}" height="${h}" viewBox="-1 -1 ${w + 1} ${TH + 2}" aria-hidden="true">${VERLAUF}${bauteilBild(i, S.aus.has(i.id))}</svg>`; };
 const h3SpielHtml = () => `<h3>Selbst installieren</h3><p>Im Rohbau ist alles ausgebaut. Du schließt jede Leuchte, jeden Schalter und jede Dose selbst an. Ein neuer Rohbau beginnt wieder bei 0 Punkten.</p><div class="popz">${h3k('rohbau', 'Rohbau starten')}${mAlle().some(o => istOffen(o.id)) ? h3k('montiert', 'Alles fertig montieren') : ''}</div>`;
 function h3Karte() {
   const k = el('h3karte'), a = document.activeElement; let h = h3KarteHtml(); if (!h && !H3.sel && H3.modus === 'oben' && innerWidth > 800) h = `<h2>Haus in 3D</h2><p>Ziehen dreht das Haus, das Mausrad zoomt. Tippe auf ein Bauteil, um es zu bedienen oder herauszunehmen. Tippe auf den Boden, um den Raum zu betreten.</p>${h3SpielHtml()}<p class="leise">Nur zum Üben. Echte Arbeiten an der Elektroanlage macht eine Elektrofachkraft.</p>`;
@@ -283,7 +300,7 @@ function bankKarte() {
   const li = [volt && [0, 'Sicherung ausschalten'], volt && [1, 'Spannung prüfen'], [2, o.klemmdose ? 'Deckel abnehmen' : 'Abdeckung abnehmen'], !o.klemmdose && [3, 'Herausnehmen'], [4, 'Adern klemmen und einbauen'], [5, 'Testen']].filter(Boolean), da = s === 0 && !bankStrom(o) ? 1 : s;
   let h = `<h2>${esc(o.name)}</h2><p class="leise">${esc(raum(o.room).name)}, ${o.klemmdose ? 'Verbindungsdose' : pl.n}</p><ol class="h3s">${li.map(([n, t]) => `<li class="${n < da ? 'ok' : n === da ? 'da' : ''}">${t}</li>`).join('')}</ol>${meld}`;
   if (!volt && s === 2) h += `<p class="leise">${o.prod || pl === MKL.tree ? (istLox() ? 'Tree arbeitet mit 24 V.' : 'Der KNX-Bus arbeitet mit rund 30 V.') : 'Der Kontakt arbeitet mit Kleinspannung.'} Die Sicherung kann eingeschaltet bleiben.</p>`;
-  if (s === 0) h += `<div class="h3tun">${ls ? h3k('sicher', esc(teilName(ls)) + ' ausschalten', 'haupt breit') : '<p>Diese Stelle hat noch keinen Stromkreis.</p>'}${h3k('prueft', 'Spannung prüfen', 'breit')}</div>`; if (s === 1) h += h3k('prueft', 'Spannung prüfen', 'haupt breit'); if (s === 2) h += h3k('teil:rahmen', o.klemmdose ? 'Deckel abnehmen' : 'Abdeckung abnehmen', 'haupt breit'); if (s === 3) h += h3k('teil:einsatz', 'Einsatz herausnehmen', 'haupt breit');
+  if (s === 0) h += `<div class="h3tun">${ls ? `<div class="h3sich">${h3Teil(ls, 96)}</div>` : ''}${ls ? h3k('sicher', esc(teilName(ls)) + ' ausschalten', 'haupt breit') : '<p>Diese Stelle hat noch keinen Stromkreis.</p>'}${h3k('prueft', 'Spannung prüfen', 'breit')}</div>`; if (s === 1) h += h3k('prueft', 'Spannung prüfen', 'haupt breit'); if (s === 2) h += h3k('teil:rahmen', o.klemmdose ? 'Deckel abnehmen' : 'Abdeckung abnehmen', 'haupt breit'); if (s === 3) h += h3k('teil:einsatz', 'Einsatz herausnehmen', 'haupt breit');
   if (s === 4) {
     const frei = mAdern(o).filter(a => mZiel(o, a) === null), nk = o.klemmdose ? 0 : Object.keys(pl.kl).length;
     h += `<p>${b.ader ? `<b>${esc(bankName(o, b.ader))}</b> gewählt. Tippe jetzt auf ${o.klemmdose ? 'eine Klemme' : 'einen Anschluss'}.` : frei.length > (o.klemmdose ? 0 : mAdern(o).length - nk) ? 'Tippe im Bild auf eine Ader und dann auf die Klemme. Du kannst sie auch hinziehen.' : 'Alles geklemmt. Passt es, dann baue ein.'}</p><div class="h3tun">${h3k('einbau', o.klemmdose ? 'Prüfen und Deckel zu' : 'Prüfen und einbauen', 'haupt breit')}${Object.keys(w).length ? h3k('loesen', 'Alle Adern lösen', 'breit') : ''}</div>

@@ -3,3 +3,4 @@
 const NORM_STAND = '';
 const NORM_DATEN = { art: [], her: [], q: [], liste: [] };
 const STECK_DATEN = [];
+const NORM_BILD={};

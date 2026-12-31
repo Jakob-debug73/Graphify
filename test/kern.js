@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');const D=require('path').join(__dirname,'../js/');
-const src=['katalog','mdt','produkte','loxprodukte','normdaten','normal','montage','modell','lox','pv','regbild','loxbild','kabel','bauteil','auswahl','sim'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n');
-const ctx={console,setTimeout,document:{addEventListener(){}},addEventListener(){},U:{},el:()=>null};vm.createContext(ctx);
+const src=['katalog','mdt','produkte','loxprodukte','normdaten','normal','montage','modell','lox','pv','regbild','loxbild','kabel','bauteil','schutz','auswahl','sim','plan','schrank','ansichten'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n');
+const ctx={console,setTimeout,document:{addEventListener(){}},addEventListener(){},U:{},el:()=>null,esc:s=>String(s)};vm.createContext(ctx);
 vm.runInContext(src+';this.X={beispiel,pruefe,simNeu,schritt,simLauf,taste,fenster,exportXml,material,guenstigste,pruefeDatei,schrankPlatz,autoPlan,autoSchrank,ladeStatus,lade,simAbgleich,setzeTaste,loeschePunkt,loescheRaum,sendeHand,kanalVon,exportGeraete,get P(){return P},get S(){return S},set P(v){P=v},prod,busEin}',ctx);
 const X=ctx.X;X.beispiel();const P=X.P;
 console.log('pts',P.points.length,'dev',P.devices.length,'ga',P.gas.length,'cab',P.cab.items.length,'fields',P.cab.fields.length,X.schrankPlatz());
@@ -52,3 +52,5 @@ console.log('AUSWAHL OK')}
 X.beispiel();{const V=c=>vm.runInContext(c,ctx);V('var merke=()=>{};mRohbau()');for(const id of V('mAlle().map(o=>o.id)')){assert(V(`mFehler(mObj('${id}'))`).length,id+' leer muss Fehler geben');V(`{const o=mObj('${id}');for(const [k,v] of Object.entries(mSoll(o)))o.klemmdose?mStecke(o,k,String(v)):mStecke(o,v,k)}`);assert.equal(V(`mFehler(mObj('${id}'))`).length,0,id)}
 const dose=V("P.points.find(p=>p.t==='dose')").id;V(`mStecke(mObj('${dose}'),'gg','L')`);assert(/Schutzleiter/.test(V(`mFehler(mObj('${dose}')).join()`)));
 const q=JSON.stringify(V('P.bau3d'));assert.equal(JSON.stringify(X.pruefeDatei(JSON.parse(JSON.stringify(V('P')))).bau3d),q);assert.equal(V("mFertig(mObj(P.rooms[0].id),1)"),18);assert.equal(JSON.stringify(V("mPruefe({p:'x',f:['<b>'],o:{r1:{w:{'0:br':9,L:'<i>'}},'<x>':{}}})")),'{"p":0,"f":[],"o":{"r1":{"w":{}}}}');console.log('MONTAGE OK')}
+// Aussehen je Marke
+{const V=c=>vm.runInContext(c,ctx);for(const h of V('MARKEN'))for(const [k,amp] of [['ls','B16'],['ls3','C32'],['fi','40 A / 30 mA Typ A']]){const f=a=>V(`bauteilBild({id:'muster',k:'${k}',her:'${h}',amp:'${amp}'},${a})`);assert(f(true)!==f(false),h+k);assert(!/undefined|NaN/.test(f(true)+f(false)));assert(f(false)!==V(`bauteilBild({id:'muster',k:'${k}',amp:'${amp}'},false)`))}console.log('MARKEN OK')}

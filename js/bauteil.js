@@ -14,6 +14,7 @@ function loxFront(p, w) {
 }
 function bauteilBild(i, aus) {
   const te = i.dev ? breite(i) : TEIL[i.k].te, w = te * TE - 1.5, m = w / 2, nm = i.id === 'muster' ? TEIL[i.k].n : teilName(i), kl = klemmen(i), sx = (s, r, y, me) => kl.filter(q => q.s === s).map(q => schraube(q.x * te * TE - .75, y ?? (s === 'o' ? 12 : 108), r, me)).join('');
+  const mt = schutzVon(i); if (mt) return schutzBild(mt, aus, sx('o', 6) + sx('u', 6));
   switch (i.k) {
     case 'ls': {
       const a = nm.split(' '), z = [a[0], a.slice(1).join(' ')].filter(Boolean);
@@ -27,7 +28,7 @@ function bauteilBild(i, aus) {
     case 'nkl': case 'pe': case 'kl': { const n = i.k === 'kl' ? 12 : kl.length, b = w / n, c = i.k === 'nkl' ? '#2b8fe0' : i.k === 'pe' ? '#f3d53a' : '#9aa19d'; return Array.from({ length: n }, (_, j) => `<rect x="${(j * b).toFixed(1)}" y="8" width="${(b - .8).toFixed(1)}" height="104" rx="1.5" fill="${c}" stroke="#0005"/>${i.k === 'pe' ? `<path d="M${(j + .5) * b} 9v102" stroke="#2e9a3c" stroke-width="${(b * .45).toFixed(1)}"/>` : ''}${schraube((j + .5) * b, 32, Math.min(5.5, b * .36), 1)}${schraube((j + .5) * b, 88, Math.min(5.5, b * .36), 1)}`).join('') + `<rect x="3" y="51" width="${w - 6}" height="18" rx="2" fill="#fbfbf8" stroke="#0004"/>` + tx(m, 64, kurzT(i.k === 'kl' ? nm : i.k === 'pe' ? 'PE-Leiste' : nm, 14), 11, 'text-anchor="middle" font-weight="700"'); }
     default: {
       const d = geraet(i.dev), p = d && prod(d); if (!p) return gehaeuse(w, 1);
-      if (Object.hasOwn(REGBILD, d.prod)) { const b = REGBILD[d.prod]; return `<rect width="${w}" height="${TH}" rx="3" fill="#e9ebe9"/><svg width="${w}" height="${TH}" viewBox="${b[4]} ${b[5]} ${p.te * 48} 240" preserveAspectRatio="none"><image href="bilder/r${b[3]}.jpg" width="1920" height="1210"/></svg>`; }
+      if (!bauteilBild.ohneFoto && Object.hasOwn(REGBILD, d.prod)) { const b = REGBILD[d.prod]; return `<rect width="${w}" height="${TH}" rx="3" fill="#e9ebe9"/><svg width="${w}" height="${TH}" viewBox="${b[4]} ${b[5]} ${p.te * 48} 240" preserveAspectRatio="none"><image href="bilder/r${b[3]}.jpg" width="1920" height="1210"/></svg>`; }
       if (p.sys === 'lox') return loxFront(p, w);
       return gehaeuse(w, 1) + tx(0, 0, kurzT(p.n, 13), 10, `transform="translate(${m + 4} 92) rotate(-90)" font-weight="700"`) + `<rect x="${w * .1}" y="102" width="${w * .36}" height="14" fill="#444c50"/><rect x="${w * .52}" y="102" width="${w * .36}" height="14" fill="#d0281c"/>`;
     }
