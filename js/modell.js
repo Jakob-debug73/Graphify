@@ -290,7 +290,7 @@ function autoSchrank() {
     if (!g.f) { g.f = rein('fi', { label: 'FI ' + (P.cab.items.filter(i => i.k === 'fi' && !i.pv).length + 1) }); if (!g.f) continue; }
     (g.alt || []).forEach(i => i.fi = g.f.id);
     if (!P.cab.items.some(i => i.k === 'nkl' && i.fi === g.f.id)) rein('nkl', { label: 'N ' + teilName(g.f), fi: g.f.id });
-    g.l.forEach(k => { const i = rein(P.cab.ln ? 'lsn' : 'ls', { label: k.label, amp: k.amp, fi: g.f.id }); if (i) k.pts.forEach(p => p.ls = i.id); });
+    g.l.forEach(k => { const i = rein(P.cab.ln === 'zwei' ? 'ls2' : P.cab.ln ? 'lsn' : 'ls', { label: k.label, amp: k.amp, fi: g.f.id }); if (i) k.pts.forEach(p => p.ls = i.id); });
   }
   // KNX-Geräte: eigene Reihen
   const offen = offeneSchiene().sort((a, b) => (prod(b).t === 'psu') - (prod(a).t === 'psu') || prod(b).te - prod(a).te);
@@ -301,7 +301,7 @@ function autoSchrank() {
     if (p) P.cab.items.push(Object.assign(i, p));
   }
 }
-function schrankNeu() { P.points.forEach(p => p.ls = ''); P.devices.forEach(d => d.ls = ''); const pv = P.cab.items.some(i => i.pv), ln = P.cab.ln; P.cab = leererSchrank(P.land); if (ln) P.cab.ln = true; autoSchrank(); if (pv) pvSchrank(); P.cab.echt = true; autoVerdrahte(); }
+function schrankNeu() { P.points.forEach(p => p.ls = ''); P.devices.forEach(d => d.ls = ''); const pv = P.cab.items.some(i => i.pv), ln = P.cab.ln; P.cab = leererSchrank(P.land); if (ln) P.cab.ln = ln; autoSchrank(); if (pv) pvSchrank(); P.cab.echt = true; autoVerdrahte(); }
 function schrankPlatz() {
   let ges = 0; P.cab.fields.forEach((_, f) => { for (let r = 0; r < P.cab.rows; r++) if (imNz(zone(f, r))) ges += 12; });
   const bel = P.cab.items.filter(i => imNz(zone(i.f, i.r))).reduce((s, i) => s + breite(i), 0);
@@ -439,7 +439,7 @@ function pruefeDatei(o) {
     links: Object.fromEntries(Object.entries(links(d.links)).map(([k, v]) => [k, v.filter(i => G.has(i))])),
     prog: d.prog && typeof d.prog === 'object' ? { pa: T(d.prog.pa), par: par(d, d.prog.par), keys: keys(d, d.prog.keys), links: Object.fromEntries(Object.entries(links(d.prog.links)).map(([k, v]) => [k, v.map(a => T(a))])) } : null, ls: T(d.ls), x: Z(d.x), y: Z(d.y) }));
   const D = new Set(p.devices.map(d => d.id));
-  p.cab = { ...leererSchrank('DE'), bau: o.cab.bau === 'AT' ? 'AT' : 'DE', echt: !!o.cab.echt }; if (o.cab.ln) p.cab.ln = true; if (p.cab.bau === 'AT') { p.cab.nzr = Math.min(6, Math.max(1, Math.round(Z(o.cab.nzr, 4)))); p.cab.rows = p.cab.nzr + 5; } else p.cab.rows = Math.min(9, Math.max(7, Math.round(Z(o.cab.rows, 7)))); if (typeof o.cab.kasten === 'string' && o.cab.kasten.length < 60) p.cab.kasten = o.cab.kasten; if (Number.isFinite(o.cab.reserve)) p.cab.reserve = Math.min(50, Math.max(0, o.cab.reserve)); p.cab.fields = o.cab.fields.filter(f => ['Z', 'V', 'K'].includes(f?.t)).slice(0, 6).map(f => ({ t: f.t, ...(f.zp ? { zp: 1 } : {}), ...(f.apz ? { apz: true } : {}) })); if (!p.cab.fields.some(f => f.zp)) { const f = p.cab.fields.find(f => f.t === 'Z'); if (f) f.zp = 1; }
+  p.cab = { ...leererSchrank('DE'), bau: o.cab.bau === 'AT' ? 'AT' : 'DE', echt: !!o.cab.echt }; if (o.cab.ln) p.cab.ln = o.cab.ln === 'zwei' ? 'zwei' : 'mit'; if (p.cab.bau === 'AT') { p.cab.nzr = Math.min(6, Math.max(1, Math.round(Z(o.cab.nzr, 4)))); p.cab.rows = p.cab.nzr + 5; } else p.cab.rows = Math.min(9, Math.max(7, Math.round(Z(o.cab.rows, 7)))); if (typeof o.cab.kasten === 'string' && o.cab.kasten.length < 60) p.cab.kasten = o.cab.kasten; if (Number.isFinite(o.cab.reserve)) p.cab.reserve = Math.min(50, Math.max(0, o.cab.reserve)); p.cab.fields = o.cab.fields.filter(f => ['Z', 'V', 'K'].includes(f?.t)).slice(0, 6).map(f => ({ t: f.t, ...(f.zp ? { zp: 1 } : {}), ...(f.apz ? { apz: true } : {}) })); if (!p.cab.fields.some(f => f.zp)) { const f = p.cab.fields.find(f => f.t === 'Z'); if (f) f.zp = 1; }
   p.cab.items = o.cab.items.filter(i => idOk(i.id) && Object.hasOwn(TEIL, i.k) && (i.k === 'knx' ? D.has(i.dev) : true) && p.cab.fields[i.f]).map(i => ({ id: i.id, k: i.k, ...(i.k === 'knx' ? { dev: i.dev } : {}), f: Z(i.f), r: Math.round(Z(i.r)), x: Z(i.x), label: T(i.label), amp: T(i.amp), fi: T(i.fi), ...(i.pv ? { pv: 1 } : {}), ...(i.pn && i.k !== 'knx' ? { pn: T(i.pn) } : {}), ...(i.her && i.k !== 'knx' ? { her: T(i.her).slice(0, 60) } : {}) }));
   p.cab.wires = (Array.isArray(o.cab.wires) ? o.cab.wires : []).filter(w => idOk(w?.id) && /^[sz]\d+:[\w+-]+$/.test(w.a) && /^[sz]\d+:[\w+-]+$/.test(w.b) && ADER[w.f]).map(w => ({ id: w.id, a: w.a, b: w.b, f: w.f, q: Z(w.q, 1.5) }));
   for (const [k, v] of Object.entries(ob(o.hg))) if (/^\d+$/.test(k)) p.hg[k] = T(v); for (const [k, v] of Object.entries(ob(o.mg))) if (/^\d+\/\d$/.test(k)) p.mg[k] = T(v);

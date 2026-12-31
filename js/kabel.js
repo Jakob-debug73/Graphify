@@ -17,6 +17,7 @@ function klemmen(i) {
     case 'fi': return [...v([['1'], ['3'], ['5'], ['N1', 'N']], 'o'), ...v([['2'], ['4'], ['6'], ['N2', 'N']], 'u')];
     case 'ls': return [...v([['2']], 'o'), ...v([['1']], 'u')];
     case 'lsn': return [...v([['2'], ['N2', 'N']], 'o'), ...v([['1'], ['N1', 'N']], 'u')];
+    case 'ls2': return [...v([['2'], ['N2', '4']], 'o'), ...v([['1'], ['N1', '3']], 'u')];
     case 'ls3n': return [...v([['2'], ['4'], ['6'], ['N2', 'N']], 'o'), ...v([['1'], ['3'], ['5'], ['N1', 'N']], 'u')];
     case 'nkl': return v([1, 2, 3, 4, 5].map(j => ['n' + j, 'N']), 'u');
     case 'pe': return v([1, 2, 3, 4, 5, 6].map(j => ['p' + j, 'PE']), 'u');
@@ -88,7 +89,7 @@ function vorschlagAder(a, b) {
   const x = klemme_(a), y = klemme_(b), k = [x.q.n, y.q.n], typ = [x.i.k, y.i.k];
   if (k.includes('+')) return istLox() ? { f: 'or', q: 1.5 } : { f: 'br_', q: .8 }; if (k.includes('−')) return istLox() ? { f: 'ow', q: 1.5 } : { f: 'bs_', q: .8 };
   const q = typ.includes('hlk') ? 16 : typ.some(t => ['zak', 'vor', 'hs', 'fi'].includes(t)) ? 10 : 1.5;
-  if (k.includes('PE')) return { f: 'gg', q }; if (k.includes('N')) return { f: 'bl', q };
+  if (k.includes('PE')) return { f: 'gg', q }; if (k.includes('N') || [a, b].some(t => /:N\d$/.test(t))) return { f: 'bl', q };
   return { f: typ.includes('vor') || typ.includes('hlk') ? 'sw' : 'br', q };
 }
 

@@ -26,7 +26,7 @@ function grundTeile() {
   for (const t of l) t.kat = matKat(t);
   l.push(...normListe());
   // Schrankbauteile ohne Hersteller, gelten für beide Systeme. Der Schlüssel ist derselbe wie in der Stückliste.
-  const AMP = { vor: ['25 A', '35 A'], ls: ['B10', 'B13', 'B16', 'C16'], lsn: ['B10', 'B13', 'B16', 'C16'], ls3: ['B16', 'C16'], ls3n: ['B16', 'C16'] };
+  const AMP = { vor: ['25 A', '35 A'], ls: ['B10', 'B13', 'B16', 'C16'], lsn: ['B10', 'B13', 'B16', 'C16'], ls2: ['B10', 'B13', 'B16', 'C16'], ls3: ['B16', 'C16'], ls3n: ['B16', 'C16'] };
   for (const [k, x] of Object.entries(TEIL)) if (k !== 'knx' && (!SCHRANKTYP[k] || !NORM_DATEN.liste.length)) for (const a of AMP[k] || ['']) l.push({ sys: 'beide', id: k + (a ? ' ' + a : ''), k, amp: a, n: x.n + (a || k === 'fi' ? ', ' + (a || x.s) : ''), de: '', h: 'Ohne Hersteller', seite: '', nr: '', eur: null, typ: 'Schutzgeräte und Klemmen', kat: 'verteiler', plan: false, s: `${x.n} ${a} ${x.s} schutzgeräte klemmen sicherung fi ls ohne hersteller`.toLowerCase() });
   return teileCache = l;
 }

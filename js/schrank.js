@@ -32,7 +32,7 @@ s += zaehlerBild(x + 34, y + Math.max(24, (h - 62 - 296) / 2), sim); }
   if (!draht) s += str; else s += drahtSvg(sim) + str + (sim ? '' : klemmenSvg() + '<path id="ziehdraht" fill="none" stroke="#ffc21a" stroke-width="4" pointer-events="none"/>');
   return `<svg class="schrank ${draht ? 'hell' : ''}" id="schrank" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Zählerschrank">${VERLAUF}${s}</svg>`;
 }
-const SCHALTER = ['ls', 'lsn', 'ls3', 'ls3n', 'fi', 'hs', 'vor'];   // mit Hebel oder Schraubkappe
+const SCHALTER = ['ls', 'lsn', 'ls2', 'ls3', 'ls3n', 'fi', 'hs', 'vor'];   // mit Hebel oder Schraubkappe
 const FEST = ['spd', 'kl', 'hlk', 'nkl', 'pe'];   // ohne Schalter
 function teilSvg(i, sim, draht) {
   const w = breite(i) * TE - 1.5, x = feldX(i.f) + i.x * TE + .75, y = teilY(i), t = TEIL[i.k], aus = !!S?.aus.has(i.id), schalt = !FEST.includes(i.k), nm = teilName(i), d = i.dev && geraet(i.dev);
