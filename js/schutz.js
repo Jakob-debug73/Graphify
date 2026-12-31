@@ -5,12 +5,14 @@ const MARKEN = ['ABB', 'Eaton', 'Hager', 'Schneider Electric', 'Siemens'];
 const hatMarke = t => !!t && MARKEN.includes(t.h);
 // Eaton färbt den Hebel der LS-Schalter nach dem Nennstrom
 const EATON_HEBEL = { 6: '#00846b', 10: '#e2453c', 13: '#eebb86', 16: '#97a5b2', 20: '#4a7fae', 25: '#f2b32c', 32: '#b98592', 40: '#25282c', 50: '#25282c', 63: '#25282c' };
-const schutzTe = t => t.typ === FILS ? (/^5SV1/.test(t.nr) ? 1 : 2) : ({ '1-polig': 1, '1-polig+N': /^(5SL6516|MBN5|MCN5)/.test(t.nr) ? 1 : 2, '2-polig': 2, '3-polig': 3, '3-polig+N': 4, '4-polig': 4 })[t.w?.p] || 1;
+// 1-polig+N gibt es je nach Baureihe 1, 1,5 oder 2 TE breit (Datenblätter der Hersteller)
+const lsnTe = nr => /^(SN201|PLN|M[KL]N5|5SL60|A9P)/.test(nr) ? 1 : /^PLSM.*\/1N/.test(nr) ? 1.5 : 2;
+const schutzTe = t => t.typ === FILS ? (/^5SV1/.test(t.nr) ? 1 : 2) : ({ '1-polig': 1, '1-polig+N': lsnTe(t.nr || ''), '2-polig': 2, '3-polig': 3, '3-polig+N': 4, '4-polig': 4 })[t.w?.p] || 1;
 function schutzBild(t, aus, schrauben) {
   const n = schutzTe(t), w = n * TE - 1.5, m = t.h, a = !!aus, ls = t.typ === LS, fi = t.typ === FI, W = t.w || {}, wert = (W.c || '') + (W.a || ''), R = (x, y, b, h, f, r = 0, o = '') => `<rect x="${+x.toFixed(1)}" y="${y}" width="${+b.toFixed(1)}" height="${h}" fill="${f}"${r ? ` rx="${r}"` : ''} ${o}/>`;
   const X = (x, y, s, g, f = '#2a3236', o = '') => `<text x="${+x.toFixed(1)}" y="${y}" font-size="${g}" fill="${f}" ${o}>${esc(s)}</text>`, eng = (s, g, b) => { const l = s.length * g * .52; return l > b ? `textLength="${b.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ''; }, fett = 'font-weight="700"', mitte = 'text-anchor="middle"';
   const ma = W.ma ? (W.ma / 1000).toString().replace('.', ',') + ' A' : '', nr = t.nr || '', kopf = { ABB: '#e9e8e4', Eaton: '#eeeeec', Hager: '#d9dddf', 'Schneider Electric': '#f4f5f5', Siemens: '#dcdad4' }[m], nase = { ABB: '#f6f5f2', Eaton: '#f8f8f6', Hager: '#e6e9eb', 'Schneider Electric': '#fdfdfd', Siemens: '#eae8e3' }[m];
-  const sk = Array.from({ length: n }, (_, j) => [12, 108].map(y => schraube((j + .5) * TE - .75, y, 6)).join('')).join('');
+  const plusN = /\+N$/.test(W.p || ''), sn_ = W.p === '1-polig+N' ? 2 : n, sk = Array.from({ length: sn_ }, (_, j) => [12, 108].map(y => schraube((j + .5) * n * TE / sn_ - .75, y, n < 2 && plusN ? 4.6 : 6)).join('')).join('');
   // Gehäuse: Klemmenteil oben und unten, vorstehende Nase, Trennfugen
   let s = R(0, 0, w, TH, kopf, 2.5, 'stroke="#8d9490"') + Array.from({ length: n - 1 }, (_, j) => `<path d="M${(j + 1) * TE - .75} 1v24M${(j + 1) * TE - .75} 95v24" stroke="#0002"/>`).join('') + (schrauben || sk) + `<path d="M1 97.5h${w - 2}" stroke="#0003" stroke-width="3"/>` + R(0, 24, w, 72, nase, 1.5, 'stroke="#a4aaa6"') + (ls && n > 1 && m !== 'Hager' ? Array.from({ length: n - 1 }, (_, j) => `<path d="M${(j + 1) * TE - .75} 38v57" stroke="#0001"/>`).join('') : '');
   // Kippgriff: Lager mit Seitenbacken, Griffbalken oben (ein) oder unten (aus), je Pol ein Lager
@@ -34,7 +36,7 @@ function schutzBild(t, aus, schrauben) {
   } else if (m === 'Schneider Electric') {
     const klick = R(w / 2 - 4, .5, 8, 3.5, '#f3c714', 1), logo = X(2, 34, 'Schneider', 6.5, '#2c9c3f', `${fett} textLength="${n > 1 ? 27 : 19}" lengthAdjust="spacingAndGlyphs"`) + X(n > 1 ? 13 : 7, 39.5, 'Electric', n > 1 ? 4.5 : 4, '#2c9c3f') + (n > 1 ? R(31, 30, w - 34, 2.4, '#2c9c3f') : ''), kipp = x => R(x, 62, 16, 27, '#fbfcfc', 6, 'stroke="#aeb5b9" stroke-width=".9"') + (a ? R(x + 2.5, 64, 11, 6, '#12964a', 1) + X(x + 8, 69, 'OFF', 4.5, '#fff', mitte) : X(x + 8, 86.5, 'I ON', 4.5, '#c0281c', mitte));
     s += klick + logo;
-    if (ls) s += X(2, 46, /^A9F/.test(nr) || !nr ? 'iC60N' : nr, 6) + X(2, 56.5, wert, 10, '#17201b', fett) + pole(x => kipp(x + 3)) + griff(1.2, a ? 85 : 62, w - 2.4, '#474b54', 7.5);
+    if (ls) s += X(2, 46, /^A9F/.test(nr) || !nr ? 'iC60N' : /^A9P/.test(nr) ? 'iC40N' : nr, 6) + X(2, 56.5, wert, 10, '#17201b', fett) + pole(x => kipp(x + 3)) + griff(1.2, a ? 85 : 62, w - 2.4, '#474b54', 7.5);
     else s += X(n > 2 ? 31 : 2, n > 2 ? 41 : 46, fi ? 'iID' : 'iC60', 6) + X(22, n > 2 ? 58 : 62, W.a + ' A', 9, '#17201b', fett) + X(22, n > 2 ? 67 : 71, 'IΔn ' + ma, 6, '#2a3236', eng('IΔn ' + ma, 6, w - 24)) + (fi ? X(22, n > 2 ? 75 : 79, 'Typ ' + (W.ft || 'A'), 6) : '') + R(n > 2 ? 4 : 28, 44, 12, 6.5, '#fff', 1, 'stroke="#6f777c" stroke-width=".9"') + X(n > 2 ? 10 : 34, 49.6, 'T', 5.5, '#2a3236', mitte) + kipp(3) + griff(1.5, a ? 85 : 62, 19, '#474b54', 7.5);
   } else {
     const logo = X(2, 33, 'SIEMENS', 6, '#0a9a98', `${fett} textLength="${n > 1 ? 24 : 18.5}" lengthAdjust="spacingAndGlyphs"`), kipp = x => lager(x, 67, 13, 26, '#555a5e', R(x + .5, a ? 69 : 81, 12, 7, a ? '#1f9d3c' : '#c62a1e', .5) + X(x + 6.5, a ? 74.6 : 86.6, a ? 'OFF' : 'ON', 5, '#fff', fett + ' ' + mitte));
@@ -43,6 +45,7 @@ function schutzBild(t, aus, schrauben) {
     else if (n < 2) s += R(3, 26.5, 15, 8, '#83888b', .8, 'stroke="#54595c" stroke-width=".6"') + X(10.5, 33, 'T', 6.5, '#e9ebea', mitte) + X(2, 41, 'SIEMENS', 6, '#0a9a98', `${fett} textLength="18.5" lengthAdjust="spacingAndGlyphs"`) + X(2, 52, wert, 10, '#17201b', fett) + X(2, 61, ma, 6) + kipp(4.7) + griff(1.2, a ? 87 : 66, 20, '#6c7073', 7);
     else s += logo + X(2, 41, nr.slice(0, 7), 6) + X(2, 51, wert, 9.5, '#17201b', fett) + X(2, 60, 'IΔn ' + ma, 6, '#2a3236', eng('IΔn ' + ma, 6, 24)) + R(29, 37, 11, 9, '#8f979f', .8, 'stroke="#59616a" stroke-width=".6"') + X(34.5, 44, 'T', 6.5, '#fff', mitte) + kipp(6) + griff(2.5, a ? 87 : 66, 20, '#7f878e', 7);
   }
+  if (plusN) s += X(w - 2, 23.4, 'N', 5.5, '#1565a8', fett + ' text-anchor="end"');
   return s;
 }
 // Bauteil im Schrank als Produkt lesen

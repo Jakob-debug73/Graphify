@@ -16,6 +16,8 @@ function klemmen(i) {
     case 'spd': return v([['L1'], ['L2'], ['L3'], ['N'], ['PE']], 'u');
     case 'fi': return [...v([['1'], ['3'], ['5'], ['N1', 'N']], 'o'), ...v([['2'], ['4'], ['6'], ['N2', 'N']], 'u')];
     case 'ls': return [...v([['2']], 'o'), ...v([['1']], 'u')];
+    case 'lsn': return [...v([['2'], ['N2', 'N']], 'o'), ...v([['1'], ['N1', 'N']], 'u')];
+    case 'ls3n': return [...v([['2'], ['4'], ['6'], ['N2', 'N']], 'o'), ...v([['1'], ['3'], ['5'], ['N1', 'N']], 'u')];
     case 'nkl': return v([1, 2, 3, 4, 5].map(j => ['n' + j, 'N']), 'u');
     case 'pe': return v([1, 2, 3, 4, 5, 6].map(j => ['p' + j, 'PE']), 'u');
     case 'knx': {
@@ -50,12 +52,12 @@ function sollDraehte() {
   let ph = 0;
   for (const f of fis) {
     const n = it.find(i => i.k === 'nkl' && i.fi === f.id); if (n) add(5, `${f.id}:N2`, `${n.id}:n1`, 'bl', 10);
-    for (const l of it.filter(i => i.fi === f.id && (i.k === 'ls' || i.k === 'ls3'))) if (l.k === 'ls3') sk.forEach(j => add(5, `${f.id}:${2 * j + 2}`, `${l.id}:${2 * j + 1}`, F[j], 6)); else { const j = ph++ % 3; add(5, `${f.id}:${2 * j + 2}`, `${l.id}:1`, F[j], 6); }
+    for (const l of it.filter(i => i.fi === f.id && istLs(i))) { if (mitN(l)) add(5, n ? `${n.id}:n3` : `${f.id}:N2`, `${l.id}:N1`, 'bl', 6); if (LSPOLE[l.k] === 3) sk.forEach(j => add(5, `${f.id}:${2 * j + 2}`, `${l.id}:${2 * j + 1}`, F[j], 6)); else { const j = ph++ % 3; add(5, `${f.id}:${2 * j + 2}`, `${l.id}:1`, F[j], 6); } }
   }
-  for (const l of it.filter(i => i.k === 'ls' || i.k === 'ls3')) {
+  for (const l of it.filter(i => istLs(i))) {
     const q = /1[6-9]|20/.test(l.amp) ? 2.5 : 1.5; let von = `${l.id}:2`;
     for (const p of P.points.filter(p => p.ls === l.id)) { const k = kanalVon(p.id), a = k && it.find(i => i.dev === k.d.id); if (!a || PUNKT[p.t].akt === 'bin') continue; const zu = `${a.id}:L${k.c}`; add(6, von, zu, 'br', q); von = zu; }
-    for (const d of P.devices.filter(d => d.ls === l.id && prod(d).t === 'psu')) { const a = it.find(i => i.dev === d.id), n = it.find(i => i.k === 'nkl' && i.fi === l.fi); if (!a) continue; add(6, `${l.id}:2`, `${a.id}:L`, 'br', q); if (n) add(6, `${a.id}:N`, `${n.id}:n2`, 'bl', q); if (pe) add(6, `${a.id}:PE`, `${pe.id}:p3`, 'gg', q); }
+    for (const d of P.devices.filter(d => d.ls === l.id && prod(d).t === 'psu')) { const a = it.find(i => i.dev === d.id), n = it.find(i => i.k === 'nkl' && i.fi === l.fi); if (!a) continue; add(6, `${l.id}:2`, `${a.id}:L`, 'br', q); if (mitN(l)) add(6, `${l.id}:N2`, `${a.id}:N`, 'bl', q); else if (n) add(6, `${a.id}:N`, `${n.id}:n2`, 'bl', q); if (pe) add(6, `${a.id}:PE`, `${pe.id}:p3`, 'gg', q); }
   }
   const psu = it.filter(i => i.dev && prod(geraet(i.dev)).t === 'psu'), rest = it.filter(i => i.dev && prod(geraet(i.dev)).t !== 'psu').sort((a, b) => a.f - b.f || a.r - b.r || a.x - b.x);
   if (psu[0]) { let v = psu[0]; for (const r of rest) { add(7, `${v.id}:+`, `${r.id}:+`, istLox() ? 'or' : 'br_', istLox() ? 1.5 : .8); add(7, `${v.id}:-`, `${r.id}:-`, istLox() ? 'ow' : 'bs_', istLox() ? 1.5 : .8); v = r; } }
@@ -72,6 +74,13 @@ function autoVerdrahte(nurSchritt) {
   P.cab.wires = P.cab.wires || []; putzeDraehte(); let n = 0;
   for (const s of sollDraehte()) { if (nurSchritt != null && s.s !== nurSchritt) continue; if (drahtGruppen()(s.a, s.b)) continue; P.cab.wires.push({ id: nid('w'), a: s.a, b: s.b, f: s.f, q: s.q }); n++; }
   return n;
+}
+// Nach dem Tausch auf oder von +N nur die Neutralleiter dieser Stromkreise nachziehen, und nur wenn der LS schon verdrahtet ist
+function nDraehte(l) {
+  l = l.filter(i => (P.cab.wires || []).some(w => w.a === i.id + ':1' || w.b === i.id + ':1')); if (!l.length) return putzeDraehte();
+  const ids = new Set(l.map(i => i.id)), netzN = new Set(P.devices.filter(d => ids.has(d.ls) && prod(d).t === 'psu').map(d => P.cab.items.find(i => i.dev === d.id)?.id + ':N')), meins = t => netzN.has(t) || (ids.has(t.split(':')[0]) && /:N\d$/.test(t));
+  P.cab.wires = P.cab.wires.filter(w => !meins(w.a) && !meins(w.b)); putzeDraehte();
+  for (const s of sollDraehte()) if (s.f === 'bl' && (meins(s.a) || meins(s.b))) P.cab.wires.push({ id: nid('w'), a: s.a, b: s.b, f: s.f, q: s.q });
 }
 // Ader und Querschnitt für eine selbst gezogene Leitung vorschlagen
 function vorschlagAder(a, b) {
@@ -90,7 +99,7 @@ function netz(aus) {
   const it = P.cab.items, zu = i => !aus.has(i.id);
   for (const i of it) {
     const t = k => `${i.id}:${k}`;
-    if (zu(i)) { if (['vor', 'hs', 'ls3', 'fi'].includes(i.k)) for (const [a, b] of [['1', '2'], ['3', '4'], ['5', '6']]) kante(t(a), t(b)); if (i.k === 'fi') kante(t('N1'), t('N2')); if (i.k === 'ls') kante(t('1'), t('2')); }
+    if (zu(i)) { if (['vor', 'hs', 'ls3', 'ls3n', 'fi'].includes(i.k)) for (const [a, b] of [['1', '2'], ['3', '4'], ['5', '6']]) kante(t(a), t(b)); if (i.k === 'fi' || mitN(i)) kante(t('N1'), t('N2')); if (LSPOLE[i.k] === 1) kante(t('1'), t('2')); }
     if (i.k === 'nkl' || i.k === 'pe') { const l = klemmen(i); l.slice(1).forEach(q => kante(t(l[0].k), t(q.k))); }
   }
   for (const j of [1, 2, 3]) kante('z0:e' + j, 'z0:a' + j);
@@ -104,7 +113,9 @@ function netz(aus) {
   if (schlimm.length) { psu = false; bus.clear(); }          // Kurzschluss: die Vorzählersicherung löst aus
   return { pot, kurz: alle, ausgeloest: schlimm.length > 0, hatL: n => !schlimm.length && hatL(n), psu, bus, verpolt };
 }
-function punktStrom(p, n, soll) { const k = kanalVon(p.id); if (!k) return false; if (!prod(k.d).te) return p.t === 'heiz' ? n.psu : !!p.ls && n.hatL(p.ls + ':2'); const i = P.cab.items.find(i => i.dev === k.d.id); return !!i && (soll || !S?.aus.has(i.id)) && n.hatL(`${i.id}:L${k.c}`); }
+// Schaltet der LS den Neutralleiter mit, braucht der Stromkreis auch N an seinem Ausgang
+const nAmLs = (id, n) => { const l = P.cab.items.find(i => i.id === id); return !mitN(l) || !!n.pot.get(id + ':N2')?.has('N'); };
+function punktStrom(p, n, soll) { const k = kanalVon(p.id); if (!k || !nAmLs(p.ls, n)) return false; if (!prod(k.d).te) return p.t === 'heiz' ? n.psu : !!p.ls && n.hatL(p.ls + ':2'); const i = P.cab.items.find(i => i.dev === k.d.id); return !!i && (soll || !S?.aus.has(i.id)) && n.hatL(`${i.id}:L${k.c}`); }
 
 function pruefeDraht(add) {
   if (!P.cab.echt) { if (P.cab.items.length) add('i', 'schrank', 'Der Schrank ist noch nicht verdrahtet. Die Simulation nimmt an, dass alles richtig angeschlossen ist.'); return; }
@@ -114,12 +125,14 @@ function pruefeDraht(add) {
   if (n.ausgeloest) return;
   const falsch = W.filter(w => { const s = n.pot.get(w.a); if (!s) return false; const N = s.has('N'), E = s.has('PE'); return N ? w.f !== 'bl' : E ? w.f !== 'gg' : ['L1', 'L2', 'L3'].some(l => s.has(l)) && ['bl', 'gg'].includes(w.f); });
   if (falsch.length) add('f', 'schrank', `${mz(falsch.length, 'Leitung hat', 'Leitungen haben')} die falsche Aderfarbe, zum Beispiel an ${klName(falsch[0].a)}. N ist hellblau, PE grün-gelb.`, falsch[0].id);
-  const teil = t => klemme_(t)?.i, duenn = W.filter(w => { const a = teil(w.a), b = teil(w.b), k = [a?.k, b?.k]; if (BUSF.includes(w.f)) return false; if (k.some(x => ['zak', 'vor', 'hs'].includes(x)) || (k.includes('fi') && k.includes('hlk'))) return w.q < 10; if (k.includes('fi')) return w.q < 4; const l = [a, b].find(x => x && (x.k === 'ls' || x.k === 'ls3')); return w.q < (l && /1[6-9]|20/.test(l.amp) ? 2.5 : 1.5); });
+  const teil = t => klemme_(t)?.i, duenn = W.filter(w => { const a = teil(w.a), b = teil(w.b), k = [a?.k, b?.k]; if (BUSF.includes(w.f)) return false; if (k.some(x => ['zak', 'vor', 'hs'].includes(x)) || (k.includes('fi') && k.includes('hlk'))) return w.q < 10; if (k.includes('fi')) return w.q < 4; const l = [a, b].find(x => x && istLs(x)); return w.q < (l && /1[6-9]|20/.test(l.amp) ? 2.5 : 1.5); });
   if (duenn.length) add('f', 'schrank', `${mz(duenn.length, 'Leitung ist', 'Leitungen sind')} zu dünn, zum Beispiel von ${klName(duenn[0].a)} nach ${klName(duenn[0].b)}.`, duenn[0].id);
   const tot = P.points.filter(p => PUNKT[p.t].akt !== 'bin' && kanalVon(p.id) && !punktStrom(p, n, 1));
   if (tot.length) add('f', 'schrank', `${mz(tot.length, 'Verbraucher bekommt', 'Verbraucher bekommen')} keinen Strom, zum Beispiel ${raum(tot[0].room).name}, ${tot[0].name}.`);
-  const um = P.cab.items.filter(i => (i.k === 'ls' || i.k === 'ls3') && ohneFi.hatL(i.id + ':1')); if (um.length) add('f', 'schrank', `${mz(um.length, 'Stromkreis umgeht', 'Stromkreise umgehen')} den FI, zum Beispiel ${teilName(um[0])}.`, um[0].id);
+  const um = P.cab.items.filter(i => istLs(i) && ohneFi.hatL(i.id + ':1')); if (um.length) add('f', 'schrank', `${mz(um.length, 'Stromkreis umgeht', 'Stromkreise umgehen')} den FI, zum Beispiel ${teilName(um[0])}.`, um[0].id);
   P.cab.items.filter(i => i.k === 'fi' && !n.pot.get(i.id + ':N1')?.has('N')).forEach(i => add('f', 'schrank', `${teilName(i)}: der Neutralleiter fehlt.`, i.id));
+  P.cab.items.filter(i => mitN(i) && !n.pot.get(i.id + ':N1')?.has('N')).forEach(i => add('f', 'schrank', `${teilName(i)}: am LS-Schalter fehlt der Neutralleiter am Eingang.`, i.id));
+  for (const d of P.devices.filter(d => prod(d).t === 'psu')) { const l = P.cab.items.find(i => i.id === d.ls), a = P.cab.items.find(i => i.dev === d.id); if (a && mitN(l) && n.pot.get(a.id + ':N')?.has('N') && !drahtGruppen()(l.id + ':N2', a.id + ':N')) add('w', 'schrank', `${teilName(a)}: der Neutralleiter umgeht den LS-Schalter ${teilName(l)}. Schließe ihn an dessen Ausgang N an.`, l.id); }
   P.cab.items.filter(i => i.k === 'spd' && !n.pot.get(i.id + ':PE')?.has('PE')).forEach(i => add('f', 'schrank', 'Der Überspannungsschutz ist nicht mit PE verbunden.', i.id));
   if (!n.psu && P.devices.some(d => prod(d).t === 'psu')) add('f', 'schrank', `Die ${sn('psu')} bekommt keinen Strom.`);
   else { const o = P.cab.items.filter(i => i.dev && !n.bus.has(i.dev)); if (o.length) add('f', 'schrank', `${mz(o.length, sn('e') + ' ist', sn('g') + ' sind')} nicht ${istLox() ? 'an 24 V' : 'am Bus'} angeschlossen, zum Beispiel ${teilName(o[0])}${n.verpolt.has(o[0].dev) ? ' (Plus und Minus vertauscht)' : ''}.`, o[0].id); }

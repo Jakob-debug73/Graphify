@@ -67,13 +67,13 @@ function pruefePv(add) {
   if (!pvTeil()) A('i', 'Die PV-Anlage ist noch nicht im Zählerschrank eingebaut.');
   A('i', p.wr.kw < .8 ? 'Unter 0,8 kW gilt die Anlage als Kleinsterzeugungsanlage. Melde sie mindestens zwei Wochen vor dem Einschalten beim Netzbetreiber.' : 'Beantrage den Netzzugang vor dem Kauf beim Netzbetreiber. Den Anschluss macht eine Elektrofachkraft.');
 }
-const pvTeil = () => P.cab.items.find(i => i.pv && (i.k === 'ls3' || i.k === 'ls'));
+const pvTeil = () => P.cab.items.find(i => i.pv && istLs(i));
 const pvAmp = () => { const w = P.pv.wr, a = w.kw * 1000 / (w.ph === 3 ? 400 * Math.sqrt(3) : 230) * 1.1; return [10, 13, 16, 20, 25, 32, 40, 50, 63].find(x => x >= a) || 0; };
 function pvSchrankWeg() { const w = new Set(P.cab.items.filter(i => i.pv).map(i => i.id)); P.cab.items = P.cab.items.filter(i => !w.has(i.id)); putzeDraehte(); }
 function pvSchrank() {
   if (!P.pv || !pvAmp()) return false; pvSchrankWeg(); const rein = (k, e) => { let i = neuesTeil(k, e); if (!i && P.cab.fields.length < 6) { P.cab.fields.push({ t: 'V' }); i = neuesTeil(k, e); } return i; };
   const fi = rein('fi', { label: 'FI PV', pv: 1 }); if (!fi) return false; if (pvAmp() > 40) fi.amp = '63 A / 30 mA';
-  rein('nkl', { label: 'N FI PV', fi: fi.id, pv: 1 }); const l = rein(P.pv.wr.ph === 3 ? 'ls3' : 'ls', { label: 'PV-Wechselrichter', amp: 'C' + pvAmp(), fi: fi.id, pv: 1 }); if (P.cab.echt) autoVerdrahte(); return !!l;
+  rein('nkl', { label: 'N FI PV', fi: fi.id, pv: 1 }); const l = rein((P.pv.wr.ph === 3 ? 'ls3' : 'ls') + (P.cab.ln ? 'n' : ''), { label: 'PV-Wechselrichter', amp: 'C' + pvAmp(), fi: fi.id, pv: 1 }); if (P.cab.echt) autoVerdrahte(); return !!l;
 }
 function pvMaterial() {
   if (!P.pv || !pvModule()) return []; const p = P.pv, n = pvModule(), s = p.fl.reduce((a, f) => a + strings(f).l.length, 0), z = (k, name, menge, e = 'Stück') => ({ pn: 'pv ' + k, name, n: menge, e, eur: P.preise['pv ' + k] ?? null });

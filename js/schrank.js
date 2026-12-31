@@ -32,7 +32,7 @@ s += zaehlerBild(x + 34, y + Math.max(24, (h - 62 - 296) / 2), sim); }
   if (!draht) s += str; else s += drahtSvg(sim) + str + (sim ? '' : klemmenSvg() + '<path id="ziehdraht" fill="none" stroke="#ffc21a" stroke-width="4" pointer-events="none"/>');
   return `<svg class="schrank ${draht ? 'hell' : ''}" id="schrank" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Zählerschrank">${VERLAUF}${s}</svg>`;
 }
-const SCHALTER = ['ls', 'ls3', 'fi', 'hs', 'vor'];   // mit Hebel oder Schraubkappe
+const SCHALTER = ['ls', 'lsn', 'ls3', 'ls3n', 'fi', 'hs', 'vor'];   // mit Hebel oder Schraubkappe
 const FEST = ['spd', 'kl', 'hlk', 'nkl', 'pe'];   // ohne Schalter
 function teilSvg(i, sim, draht) {
   const w = breite(i) * TE - 1.5, x = feldX(i.f) + i.x * TE + .75, y = teilY(i), t = TEIL[i.k], aus = !!S?.aus.has(i.id), schalt = !FEST.includes(i.k), nm = teilName(i), d = i.dev && geraet(i.dev);
@@ -41,13 +41,13 @@ function teilSvg(i, sim, draht) {
     ${d ? `<g><circle cx="${w - 9}" cy="${TH - 10}" r="4.5" stroke="#fff" stroke-width="1.5" fill="${sim ? (busAn(d) && !aus ? '#17a35b' : '#b3261e') : '#9aa59e'}"/></g>` : ''}</g>`;
 }
 // Stromkreise fortlaufend nummerieren, die Legende steht unter dem Schrank
-const stromkreise = () => P.cab.items.filter(i => i.k === 'ls' || i.k === 'ls3').sort((a, b) => a.f - b.f || a.r - b.r || a.x - b.x);
-const lsNr = i => i.k === 'ls' || i.k === 'ls3' ? stromkreise().indexOf(i) + 1 : 0;
+const stromkreise = () => P.cab.items.filter(i => istLs(i)).sort((a, b) => a.f - b.f || a.r - b.r || a.x - b.x);
+const lsNr = i => istLs(i) ? stromkreise().indexOf(i) + 1 : 0;
 const legende = () => { const l = stromkreise(); return l.length ? `<div class="feld" style="margin-top:12px"><h2>Stromkreise</h2><ol class="legende">${l.map(i => `<li><b>${esc(teilName(i))}</b> <span class="leise">${esc(i.amp)}</span></li>`).join('')}</ol></div>` : ''; };
 // Beschriftungsstreifen über der Reihe
 function streifen(i) {
-  const w = breite(i) * TE - 2, x = feldX(i.f) + i.x * TE + 1, d = i.dev && geraet(i.dev), nr = lsNr(i), nm = nr ? (i.k === 'ls' ? '' + nr : `${nr}  ${teilName(i)}`) : breite(i) < 2 ? '' : d ? (istLox() ? d.name : `${d.pa}  ${d.name}`) : teilName(i), y = teilY(i) - 15, h = 13;
-  return `<g pointer-events="none"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="#fff" stroke="#b8beba" stroke-width=".7"/><text x="${x + (i.k === 'ls' ? 7 : 4)}" y="${y + 10}" font-size="10.5" font-weight="600" fill="#17201b">${esc(kurzT(nm, Math.floor((w - 8) / 5)))}</text></g>`;
+  const w = breite(i) * TE - 2, x = feldX(i.f) + i.x * TE + 1, d = i.dev && geraet(i.dev), nr = lsNr(i), nm = nr ? (breite(i) < 2 ? '' + nr : `${nr}  ${teilName(i)}`) : breite(i) < 2 ? '' : d ? (istLox() ? d.name : `${d.pa}  ${d.name}`) : teilName(i), y = teilY(i) - 15, h = 13;
+  return `<g pointer-events="none"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="#fff" stroke="#b8beba" stroke-width=".7"/><text x="${x + (nr && breite(i) < 2 ? 7 : 4)}" y="${y + 10}" font-size="10.5" font-weight="600" fill="#17201b">${esc(kurzT(nm, Math.floor((w - 8) / 5)))}</text></g>`;
 }
 
 function seiteSchrank() {
@@ -76,9 +76,9 @@ function seiteDraht() {
   </section><aside class="feld seite">${drahtPanel()}</aside></div>`;
 }
 function teilInfo(i) {
-  const last = P.points.filter(p => p.ls === i.id), fis = P.cab.items.filter(x => x.k === 'fi'), istLs = i.k === 'ls' || i.k === 'ls3', psus = P.devices.filter(d => prod(d).t === 'psu');
+  const last = P.points.filter(p => p.ls === i.id), fis = P.cab.items.filter(x => x.k === 'fi'), psus = P.devices.filter(d => prod(d).t === 'psu');
   return `<h3>${esc(teilName(i))}</h3><div class="stapel">${SCHALTER.includes(i.k) ? `<button class="haupt" data-act="schalte" data-id="${i.id}">${S.aus.has(i.id) ? 'Einschalten' : 'Ausschalten'}</button>` : ''}${i.dev ? `${foto(geraet(i.dev).prod, 120)}<p class="leise" style="margin:0">${esc(geraet(i.dev).prod)}${istLox() ? '' : ', ' + esc(geraet(i.dev).pa)}</p><button data-act="geh" data-tab="geraete" data-id="${i.dev}">Gerät öffnen</button>` : `<label>Beschriftung<input id="tl" data-in="teil" data-f="label" value="${esc(i.label)}" placeholder="${esc(TEIL[i.k].n)}"></label>${SCHRANKTYP[i.k] ? schrankEinstellen(i) : `<label>Nennwert<input id="ta" data-in="teil" data-f="amp" value="${esc(i.amp)}" placeholder="zum Beispiel B16"></label>`}`}
-    ${istLs ? `<label>Hinter welchem FI<select id="tf" data-in="teil" data-f="fi"><option value="">Keiner</option>${fis.map(f => `<option value="${f.id}" ${i.fi === f.id ? 'selected' : ''}>${esc(teilName(f))}</option>`).join('')}</select></label>
+    ${istLs(i) ? `<label>Hinter welchem FI<select id="tf" data-in="teil" data-f="fi"><option value="">Keiner</option>${fis.map(f => `<option value="${f.id}" ${i.fi === f.id ? 'selected' : ''}>${esc(teilName(f))}</option>`).join('')}</select></label>
       <label>Verbraucher anschließen<select id="tv" data-in="teilLast"><option value="">Auswählen …</option>${[...P.points.filter(p => p.t !== 'fen' && p.ls !== i.id), ...psus.filter(d => d.ls !== i.id)].map(p => `<option value="${p.id}">${esc(p.prod ? p.name : raum(p.room).name + ', ' + p.name)}</option>`).join('')}</select></label>
       <div>${[...last, ...psus.filter(d => d.ls === i.id)].map(p => `<span class="chip">${esc(p.prod ? p.name : raum(p.room).name + ', ' + p.name)}<button data-act="lastWeg" data-id="${p.id}" aria-label="Trennen">×</button></span>`).join('') || '<span class="leise">Noch kein Verbraucher angeschlossen.</span>'}</div>` : ''}
     ${infoFeld(i.id)}<button class="weg" data-act="teilWeg" data-id="${i.id}">Aus dem Schrank nehmen</button></div>`;

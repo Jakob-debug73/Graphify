@@ -86,6 +86,8 @@ const RAUMTYP = {
 };
 const RAUMGERAET = { taster: 'BE-TA55T4.02', rtr: 'SCN-RT1UP.01', pir: 'SCN-P360D3.03' };
 
+// Leitungsschutzschalter: abgesicherte Pole, mit + N schaltet der Neutralleiter mit
+const LSPOLE = { ls: 1, lsn: 1, ls3: 3, ls3n: 3 }, istLs = i => !!i && Object.hasOwn(LSPOLE, i.k), mitN = i => i?.k === 'lsn' || i?.k === 'ls3n';
 // Schrankbauteile. z: erlaubte Bereiche (nar = vor dem Zähler, aar = nach dem Zähler, v = Verteilerfeld)
 const TEIL = {
   hlk: { n: 'Hauptleitungsklemme', s: 'PEN-Aufteilung', te: 5, z: ['nar'], f: '#8a6d1d' },
@@ -95,6 +97,8 @@ const TEIL = {
   fi: { n: 'FI-Schutzschalter 4-polig', s: '40 A / 30 mA', te: 4, z: ['v'], f: '#1f5fa8' },
   ls: { n: 'Leitungsschutzschalter 1-polig', s: '', te: 1, z: ['v'], f: '#2f3a42' },
   ls3: { n: 'Leitungsschutzschalter 3-polig', s: '', te: 3, z: ['v'], f: '#2f3a42' },
+  lsn: { n: 'Leitungsschutzschalter 1-polig+N', s: '', te: 2, z: ['v'], f: '#2f3a42' },
+  ls3n: { n: 'Leitungsschutzschalter 3-polig+N', s: '', te: 4, z: ['v'], f: '#2f3a42' },
   nkl: { n: 'N-Klemmleiste', s: 'N', te: 3, z: ['v'], f: '#2f7fd6' },
   pe: { n: 'PE-Klemmleiste', s: 'PE', te: 4, z: ['aar', 'v'], f: '#3c8f3a' },
   kl: { n: 'Klemmenblock', s: 'Klemmen', te: 6, z: ['v'], f: '#8a6d1d' },

@@ -242,7 +242,7 @@ function h3KarteHtml() {
   if (H3.bank) return bankKarte();
   if (id.startsWith('boden:')) { const r = raum(id.slice(6)); return r ? `${kopf(r.name, `${zahl(r.w)} × ${zahl(r.h)} m`)}${h3k('hinein:' + r.id, 'Hier hineingehen', 'haupt')}` + h3SpielHtml() : ''; }
   if (id === 'spiel') return `<div class="popk"><h2>Selbst installieren</h2>${h3k('weg', '×', '', 'aria-label="Schließen"')}</div>` + h3SpielHtml().replace('<h3>Selbst installieren</h3>', '');
-  if (id === 'schrank') return kopf('Zählerkasten', 'Sicherungen und FI ein- und ausschalten') + `<div class="h3ls">${P.cab.items.filter(i => ['fi', 'ls', 'ls3', 'hs'].includes(i.k)).map(i => `<button data-h3="ls:${i.id}" aria-pressed="${!S.aus.has(i.id)}"><i>${h3Teil(i)}</i><span data-info="${i.id}">${esc(teilName(i))}<small>${esc([i.her, i.amp].filter(Boolean).join(', '))}</small></span><b>${S.aus.has(i.id) ? 'Aus' : 'Ein'}</b></button>`).join('') || '<p>Der Zählerkasten ist noch leer.</p>'}</div>`;
+  if (id === 'schrank') return kopf('Zählerkasten', 'Sicherungen und FI ein- und ausschalten') + `<div class="h3ls">${P.cab.items.filter(i => istLs(i) || ['fi', 'hs'].includes(i.k)).map(i => `<button data-h3="ls:${i.id}" aria-pressed="${!S.aus.has(i.id)}"><i>${h3Teil(i)}</i><span data-info="${i.id}">${esc(teilName(i))}<small>${esc([i.her, i.amp].filter(Boolean).join(', '))}</small></span><b>${S.aus.has(i.id) ? 'Aus' : 'Ein'}</b></button>`).join('') || '<p>Der Zählerkasten ist noch leer.</p>'}</div>`;
   if (!o) return H3.modus === 'oben' && !id ? '' : '';
   const r = raum(o.room), offen = istOffen(id); let h = kopf(o.name, r.name + (offen ? ', ausgebaut' : ', ' + (o.klemmdose ? 'geschlossen' : popZustand(o))));
   if (!offen && !o.klemmdose) {

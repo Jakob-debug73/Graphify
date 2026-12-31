@@ -3,12 +3,12 @@ const WERTE = { c: ['Charakteristik', '', /\b([BCDKZ]) \d+ A/], a: ['Strom', 'A'
 const LS = 'Leitungsschutzschalter', FI = 'FI-Schutzschalter', FILS = 'FI/LS-Schalter';
 // Art: [Werte, Suchwörter, kurzer Name, Startwerte]
 const NART = { [FI]: [['a', 'ma', 'p', 'ft'], 'fi rcd fehlerstrom', 'FI-Schalter', { a: '40', ma: '30', p: '4-polig', ft: 'A' }], [LS]: [['c', 'a', 'p'], 'sicherung automat ls mcb', 'LS-Schalter', { c: 'B', a: '13', p: '1-polig' }], [FILS]: [['c', 'a', 'ma'], 'fi ls rcbo kombi sicherung', 'FI/LS kombiniert', { c: 'B', a: '16', ma: '30' }] };
-const STDW = { c: ['B', 'C', 'K'], a: ['10', '13', '16', '20', '25', '32', '40'], ma: ['30'], p: ['1-polig', '3-polig'], ft: ['A', 'F', 'B'] };
+const STDW = { c: ['B', 'C', 'K'], a: ['10', '13', '16', '20', '25', '32', '40'], ma: ['30'], p: ['1-polig', '1-polig+N', '3-polig', '3-polig+N'], ft: ['A', 'F', 'B'] };
 const wertText = (k, v) => !v ? '' : k === 'ft' ? 'Typ ' + v : v + (WERTE[k][1] ? ' ' + WERTE[k][1] : '');
 function werteText(w) { const o = { ...w }, t = []; if (o.c && o.a) { t.push(`${o.c} ${o.a} A`); delete o.c; delete o.a; } for (const k of Object.keys(WERTE)) if (o[k]) t.push(wertText(k, o[k])); return t.join(', '); }
 // Welches Schrankbauteil dem Produkt entspricht. Nur was der Schrank zeichnen und schalten kann.
 function schrankArt(typ, w) {
-  if (typ === LS && w.c && w.a) return w.p === '1-polig' ? ['ls', w.c + w.a] : w.p === '3-polig' ? ['ls3', w.c + w.a] : null;
+  if (typ === LS && w.c && w.a) { const k = Object.keys(LSPOLE).find(k => POLE[k] === w.p); return k ? [k, w.c + w.a] : null; }
   return typ === FI && w.p === '4-polig' && w.a && w.ma ? ['fi', `${w.a} A / ${w.ma} mA${w.ft ? ' Typ ' + w.ft : ''}`] : null;
 }
 function normFertig(t) {
@@ -28,7 +28,7 @@ let normIdx = null;
 function normTeil(id) { if (!id) return null; normIdx = normIdx || new Map(normListe().map(t => [t.id, t])); return normIdx.get(id) || eigeneTeile().find(t => t.id === id) || null; }
 // Gewähltes Produkt eines Schrankbauteils. Passt der Nennwert nicht mehr dazu, gilt wieder das allgemeine Bauteil.
 function markenTeil(i) { const t = normTeil(i.pn); return t && t.k === i.k && t.amp === i.amp ? t : null; }
-const normQuelle = id => { const t = normTeil(id); return !t || t.eig ? 'eigener Preis' : 'Händlerpreis ' + (/geizhals/.test(t.url) ? 'geizhals.at' : 'elektrikshop.de') + ', ' + NORM_STAND; };
+const normQuelle = id => { const t = normTeil(id); return !t || t.eig ? 'eigener Preis' : /hager\.com/.test(t.url) ? 'Listenpreis hager.com, ' + NORM_STAND : 'Händlerpreis ' + (/geizhals/.test(t.url) ? 'geizhals.at' : /rs-online/.test(t.url) ? 'rs-online.com' : 'elektrikshop.de') + ', ' + NORM_STAND; };
 const teilPreisId = id => P.preise[id] ?? normTeil(id)?.eur ?? null;
 const nachPreis = (a, b) => (teilPreisId(a.id) ?? 1e9) - (teilPreisId(b.id) ?? 1e9);
 const marken = typ => [...new Set((typ ? schutzTeile(typ) : [...normListe(), ...eigeneTeile()]).map(t => t.h))].sort((a, b) => a.localeCompare(b, 'de'));
@@ -42,7 +42,7 @@ function wertWahl(typ, w, h, inp, fest = []) {
 }
 
 // ---------- Schrankbauteil einstellen ----------
-const SCHRANKTYP = { ls: LS, ls3: LS, fi: FI }, POLE = { ls: '1-polig', ls3: '3-polig', fi: '4-polig' };
+const SCHRANKTYP = { ls: LS, lsn: LS, ls3: LS, ls3n: LS, fi: FI }, POLE = { ls: '1-polig', lsn: '1-polig+N', ls3: '3-polig', ls3n: '3-polig+N', fi: '4-polig' };
 function ampWerte(i) {
   if (i.k === 'fi') { const s = i.amp || '40 A / 30 mA'; return { a: /(\d+) A/.exec(s)?.[1] || '40', ma: /(\d+) mA/.exec(s)?.[1] || '30', p: POLE.fi, ft: /Typ ([AFB])/.exec(s)?.[1] || 'A' }; }
   const m = /^([A-Z]) ?(\d+)/.exec(i.amp || '') || [0, 'B', '16']; return { c: m[1], a: m[2], p: POLE[i.k] };
@@ -52,9 +52,23 @@ function stelleTeil(i, { her = i.her, w = {}, pn } = {}) {
   const neu = { ...ampWerte(i), ...w, p: POLE[i.k] }; i.amp = schrankArt(SCHRANKTYP[i.k], neu)[1]; if (her) i.her = her; else delete i.her;
   const l = her ? passend(SCHRANKTYP[i.k], neu, her) : [], t = l.find(t => t.id === (pn ?? i.pn)) || l[0]; if (t) i.pn = t.id; else delete i.pn;
 }
+const KEINPLATZ = 'Dafür ist im Schrank kein Platz frei. Es bleibt alles, wie es war.';
+// Änderung ausführen. Werden LS-Schalter breiter und passen nicht mehr, rücken alle LS der Reihe nach neu ein. Geht das nicht, bleibt alles beim Alten.
+function mitPlatz(f) {
+  const vor = JSON.stringify(P.cab); f(); if (P.cab.items.filter(istLs).every(i => passt(i, i.f, i.r, i.x))) return true;
+  const l = stromkreise(), folge = P.cab.items; P.cab.items = P.cab.items.filter(i => !istLs(i));
+  for (const i of l) { let p = freierPlatz(i); if (!p && P.cab.fields.length < 6) { P.cab.fields.push({ t: 'V' }); p = freierPlatz(i); } if (!p) { P.cab = JSON.parse(vor); return false; } Object.assign(i, p); P.cab.items.push(i); }
+  P.cab.items = folge; return true;   // Reihenfolge behalten, danach richtet sich die Verteilung auf L1 bis L3
+}
+function stelleGewaehltes(w) { const id = U.sel; let ok; tu(() => { ok = mitPlatz(() => stelleTeil(P.cab.items.find(i => i.id === id), w)); }); if (!ok) sage(KEINPLATZ); }
+// Neutralleiter mitschalten oder nicht: Bauteil tauschen, Beschriftung, Verbraucher und Leitungen behalten
+function stelleN(l, mit) {
+  const ids = l.filter(i => mitN(i) !== mit).map(i => i.id), her = () => P.cab.items.filter(i => ids.includes(i.id));
+  const ok = mitPlatz(() => her().forEach(i => { i.k = i.k.slice(0, i.k.startsWith('ls3') ? 3 : 2) + (mit ? 'n' : ''); stelleTeil(i); })); if (ok) nDraehte(her()); return ok;
+}
 function schrankEinstellen(i) {
   const typ = SCHRANKTYP[i.k], w = ampWerte(i), h = i.her || '', t = markenTeil(i), l = h ? passend(typ, w, h) : [], e = t ? teilPreisId(t.id) : null, key = t ? t.id : genKey(i), eur = t ? e : P.preise[key] ?? null, rest = P.cab.items.filter(x => SCHRANKTYP[x.k] && x.her !== h).length;
-  return `${t && Object.hasOwn(NORM_BILD, t.nr) ? normBild(t, 130) : ''}<div class="zwei"><label style="grid-column:1/-1">Marke<select id="tm" data-in="teilMarke"><option value="">Keine Marke</option>${marken(typ).map(m => opt(m, m, h)).join('')}</select></label>${wertWahl(typ, w, h, 'teilWert', ['p'])}</div>
+  return `${t && Object.hasOwn(NORM_BILD, t.nr) ? normBild(t, 130) : ''}<div class="zwei"><label style="grid-column:1/-1">Marke<select id="tm" data-in="teilMarke"><option value="">Keine Marke</option>${marken(typ).map(m => opt(m, m, h)).join('')}</select></label>${wertWahl(typ, w, h, 'teilWert', ['p'])}${istLs(i) ? `<label style="grid-column:1/-1">Neutralleiter<select id="tn" data-in="teilN">${opt('ohne', 'Wird nicht geschaltet', mitN(i) ? 'mit' : 'ohne')}${opt('mit', 'Schaltet mit (+N)', mitN(i) ? 'mit' : 'ohne')}</select></label>` : ''}</div>
     ${l.length > 1 ? `<label>Ausführung<select id="tp" data-in="teilProdukt">${l.map(x => opt(x.id, `${x.nr}, ${teilPreisId(x.id) == null ? 'ohne Preis' : euro(teilPreisId(x.id))}`, t?.id)).join('')}</select></label>` : ''}
     <div id="teilpreis"><b style="font-size:22px;font-weight:600">${eur == null ? 'Preis offen' : euro(eur)}</b> <span class="leise">netto${t ? ', ' + esc([t.h, t.nr].filter(Boolean).join(' ')) : ''}</span>${h && !t ? `<p class="leise" style="margin:4px 0 0">Für diese Werte gibt es von ${esc(h)} keinen Preis in der Liste.</p>` : ''}</div>
     <label>Eigener Preis netto in €<input id="te" type="number" min="0" step="0.01" data-in="preis" data-pn="${esc(key)}" value="${P.preise[key] ?? ''}" placeholder="${eur == null ? 'eintragen' : zahl(eur)}"></label>
@@ -69,13 +83,13 @@ function seiteSchutz() {
   const s = szStand(), w = s.w[s.typ], t = szTeil(), e = t && teilPreisId(t.id), alle = passend(s.typ, w), u = UST[P.land], m = t && P.extra.find(x => x.id === t.id);
   return `<div class="leiste" role="group" aria-label="Bauteil">${Object.entries(NART).map(([k, v]) => `<button data-act="szTyp" data-k="${k}" aria-pressed="${k === s.typ}">${v[2]}</button>`).join('')}</div>
     <div class="reg"><label>Marke<select id="sz-h" data-in="szMarke"><option value="">Alle Marken</option>${marken(s.typ).map(h => opt(h, h, s.h)).join('')}</select></label>${wertWahl(s.typ, w, s.h, 'szWert')}</div>
-    <div class="feld" id="szpreis" style="margin:12px 0;display:flex;gap:16px;align-items:center;flex-wrap:wrap">${t ? `${normBild(t, 150)}${hatMarke(t) ? `<span class="front" title="So sieht es im Schrank aus">${schutzSvg(t, 130)}</span>` : ''}<div style="flex:1 1 200px"><b style="font-weight:600">${esc(t.n)}</b> ${infoKnopf('t|' + t.id)}<br><span class="leise">${esc([t.h, t.nr].filter(Boolean).join(', '))}</span><div class="gross">${e == null ? 'Preis offen' : euro(e)}</div><span class="leise">${e == null ? '' : `netto, ${euro(e * (1 + u / 100))} mit ${u} % USt.${P.preise[t.id] != null || t.eig ? ' Dein Preis.' : ` Händlerpreis, ${NORM_STAND}.`}`}</span>${t.url ? ` <a href="${esc(t.url)}">Preisquelle ansehen</a>` : ''}</div>
-      <div class="stapel"><label>Eigener Preis netto in €<input id="sz-e" type="number" min="0" step="0.01" data-in="preis" data-pn="${esc(t.id)}" value="${P.preise[t.id] ?? ''}" placeholder="${e == null ? 'eintragen' : zahl(e)}"></label><label>Stück<input id="sz-n" type="number" min="1" max="50" step="1" data-in="szStk" value="${s.n}"></label><button class="haupt" data-act="szRein">${t.k ? 'In den Schrank' : 'Auf Stückliste'}</button>${t.k ? '' : `<span class="leise">${m ? `Auf Liste: ${m.n}. ` : ''}Der Schrank zeichnet nur 4-polige FI und LS mit 1 oder 3 Polen.</span>`}${t.eig ? `<button data-act="eigenVon" data-id="${t.id}">Bearbeiten</button>` : ''}</div>`
+    <div class="feld" id="szpreis" style="margin:12px 0;display:flex;gap:16px;align-items:center;flex-wrap:wrap">${t ? `${normBild(t, 150)}${hatMarke(t) ? `<span class="front" title="So sieht es im Schrank aus">${schutzSvg(t, 130)}</span>` : ''}<div style="flex:1 1 200px"><b style="font-weight:600">${esc(t.n)}</b> ${infoKnopf('t|' + t.id)}<br><span class="leise">${esc([t.h, t.nr].filter(Boolean).join(', '))}</span><div class="gross">${e == null ? 'Preis offen' : euro(e)}</div><span class="leise">${e == null ? '' : `netto, ${euro(e * (1 + u / 100))} mit ${u} % USt.${P.preise[t.id] != null || t.eig ? ' Dein Preis.' : ` ${normQuelle(t.id)}.`}`}</span>${t.url ? ` <a href="${esc(t.url)}">Preisquelle ansehen</a>` : ''}</div>
+      <div class="stapel"><label>Eigener Preis netto in €<input id="sz-e" type="number" min="0" step="0.01" data-in="preis" data-pn="${esc(t.id)}" value="${P.preise[t.id] ?? ''}" placeholder="${e == null ? 'eintragen' : zahl(e)}"></label><label>Stück<input id="sz-n" type="number" min="1" max="50" step="1" data-in="szStk" value="${s.n}"></label><button class="haupt" data-act="szRein">${t.k ? 'In den Schrank' : 'Auf Stückliste'}</button>${t.k ? '' : `<span class="leise">${m ? `Auf Liste: ${m.n}. ` : ''}Der Schrank zeichnet nur 4-polige FI und LS mit 1 oder 3 Polen, auch mit +N.</span>`}${t.eig ? `<button data-act="eigenVon" data-id="${t.id}">Bearbeiten</button>` : ''}</div>`
       : `<div><b style="font-weight:600">${s.h ? `Von ${esc(s.h)} steht diese Ausführung nicht in der Preisliste.` : 'Diese Ausführung steht nicht in der Preisliste.'}</b><p style="margin:4px 0 10px">${alle.length ? 'Unten siehst du andere Marken mit denselben Werten. ' : ''}Du kannst sie mit deinem Preis eintragen.</p><button class="haupt" data-act="eigenNeu">Mit eigenem Preis eintragen</button></div>`}</div>
     ${U.ef ? eigenHtml() : ''}
     ${alle.length ? `<h3>Dieselben Werte bei allen Marken</h3><div class="scroll"><table id="szliste"><thead><tr><th>Marke</th><th class="z">Preis netto</th><th></th></tr></thead><tbody>${alle.map(x => `<tr class="${x === t || x.id === t?.id ? 'an' : ''}"><td><div style="display:flex;gap:10px;align-items:center">${normBild(x, 56)}<div data-info="${esc('t|' + x.id)}">${esc(x.h)}<br><span class="leise">${esc(x.nr)}</span></div></div></td><td class="z">${teilPreisId(x.id) == null ? 'offen' : euro(teilPreisId(x.id))}</td><td class="z"><button data-act="szNimm" data-id="${esc(x.id)}" aria-pressed="${x.id === t?.id}">${x.id === t?.id ? 'Gewählt' : 'Wählen'}</button></td></tr>`).join('')}</tbody></table></div>` : ''}
     ${U.ef || !t ? '' : '<button data-act="eigenNeu" style="margin-top:12px">Andere Marke oder Werte eintragen</button>'}
-    ${NORM_DATEN.liste.length ? `<p class="leise" style="margin-top:14px">Händlerpreise von <a href="https://www.elektrikshop.de/">elektrikshop.de</a> und <a href="https://geizhals.at/?cat=eislslt">geizhals.at</a>, Stand ${NORM_STAND}, ohne USt. gerechnet. Fotos von elektrikshop.de zeigen die Baureihe, der Aufdruck kann abweichen. Welche Ausführung zulässig ist, legt die Elektrofachkraft fest.</p>` : ''}`;
+    ${NORM_DATEN.liste.length ? `<p class="leise" style="margin-top:14px">Händlerpreise von <a href="https://www.elektrikshop.de/">elektrikshop.de</a> und <a href="https://geizhals.at/?cat=eislslt">geizhals.at</a>, einzelne von rs-online.com und Listenpreise von hager.com, Stand ${NORM_STAND}, ohne USt. gerechnet. Fotos von elektrikshop.de zeigen die Baureihe, der Aufdruck kann abweichen. Welche Ausführung zulässig ist, legt die Elektrofachkraft fest.</p>` : ''}`;
 }
 // Zeichnung statt Foto, der Schrank zeichnet dasselbe Bauteil
 function normBild(t, px = 72) {

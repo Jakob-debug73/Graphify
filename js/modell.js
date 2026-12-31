@@ -231,7 +231,7 @@ const lade = d => { d.prog = bild(d); };
 
 // ---------- Zählerschrank ----------
 const zone = (f, r) => { const F = P.cab.fields[f]; if (!F || r < 0 || r >= P.cab.rows) return null; if (F.t === 'Z' && P.cab.bau === 'AT') return r < P.cab.nzr ? 'aar' : r >= P.cab.rows - 2 ? 'nar' : 'zf'; if (F.t === 'Z') return r < 2 ? 'aar' : r >= P.cab.rows - 2 ? 'nar' : 'zf'; if (F.t === 'K') return 'k'; return F.apz && r >= P.cab.rows - 2 ? 'apz' : 'v'; };
-const breite = i => i.dev ? prod(geraet(i.dev))?.te || 1 : TEIL[i.k].te;
+const breite = i => i.dev ? prod(geraet(i.dev))?.te || 1 : i.k === 'lsn' && i.her ? schutzTe(schutzVon(i) || { typ: LS, w: { p: POLE.lsn } }) : TEIL[i.k].te;
 const teilName = i => i.dev ? geraet(i.dev).name : (i.label || TEIL[i.k].n);
 // In Österreich trägt der Nachzählerteil auch FI, Leitungsschutzschalter und KNX-Geräte
 const erlaubt = (k, z) => TEIL[k].z.includes(z) || (P.cab.bau === 'AT' && z === 'aar' && TEIL[k].z.includes('v'));
@@ -278,7 +278,7 @@ function autoSchrank() {
   if (!istLox()) kreis('Heizkreise', 'B10', ohne.filter(p => p.t === 'heiz'));
   const psuOhne = P.devices.filter(d => prod(d).t === 'psu' && !P.cab.items.some(i => i.id === d.ls));
   if (psuOhne.length) neu.push({ label: sn('bus'), amp: 'B10', pts: psuOhne });
-  const ohneFi = P.cab.items.filter(i => (i.k === 'ls' || i.k === 'ls3') && !i.pv && !P.cab.items.some(x => x.id === i.fi));
+  const ohneFi = P.cab.items.filter(i => istLs(i) && !i.pv && !P.cab.items.some(x => x.id === i.fi));
   let fis = P.cab.items.filter(i => i.k === 'fi' && !i.pv); const last = fi => P.cab.items.filter(i => i.fi === fi.id).length;
   const soll = Math.max(2, Math.ceil((neu.length + ohneFi.length + P.cab.items.filter(i => i.fi && !i.pv).length) / 8));
   const plan = []; while (fis.length + plan.length < soll) plan.push([]);
@@ -290,7 +290,7 @@ function autoSchrank() {
     if (!g.f) { g.f = rein('fi', { label: 'FI ' + (P.cab.items.filter(i => i.k === 'fi' && !i.pv).length + 1) }); if (!g.f) continue; }
     (g.alt || []).forEach(i => i.fi = g.f.id);
     if (!P.cab.items.some(i => i.k === 'nkl' && i.fi === g.f.id)) rein('nkl', { label: 'N ' + teilName(g.f), fi: g.f.id });
-    g.l.forEach(k => { const i = rein('ls', { label: k.label, amp: k.amp, fi: g.f.id }); if (i) k.pts.forEach(p => p.ls = i.id); });
+    g.l.forEach(k => { const i = rein(P.cab.ln ? 'lsn' : 'ls', { label: k.label, amp: k.amp, fi: g.f.id }); if (i) k.pts.forEach(p => p.ls = i.id); });
   }
   // KNX-Geräte: eigene Reihen
   const offen = offeneSchiene().sort((a, b) => (prod(b).t === 'psu') - (prod(a).t === 'psu') || prod(b).te - prod(a).te);
@@ -301,7 +301,7 @@ function autoSchrank() {
     if (p) P.cab.items.push(Object.assign(i, p));
   }
 }
-function schrankNeu() { P.points.forEach(p => p.ls = ''); P.devices.forEach(d => d.ls = ''); const pv = P.cab.items.some(i => i.pv); P.cab = leererSchrank(P.land); autoSchrank(); if (pv) pvSchrank(); P.cab.echt = true; autoVerdrahte(); }
+function schrankNeu() { P.points.forEach(p => p.ls = ''); P.devices.forEach(d => d.ls = ''); const pv = P.cab.items.some(i => i.pv), ln = P.cab.ln; P.cab = leererSchrank(P.land); if (ln) P.cab.ln = true; autoSchrank(); if (pv) pvSchrank(); P.cab.echt = true; autoVerdrahte(); }
 function schrankPlatz() {
   let ges = 0; P.cab.fields.forEach((_, f) => { for (let r = 0; r < P.cab.rows; r++) if (imNz(zone(f, r))) ges += 12; });
   const bel = P.cab.items.filter(i => imNz(zone(i.f, i.r))).reduce((s, i) => s + breite(i), 0);
@@ -344,7 +344,7 @@ function pruefeSchrank(add) {
   }
   if (P.cab.bau === 'AT' && it.some(i => !['hs', 'spd', 'pe'].includes(i.k) && hsReihe(i.f, i.r))) add('w', 'schrank', 'In der Reihe direkt über dem Zähler sollen nur Nachzähler-Hauptsicherung, Überspannungsschutz und PE-Leiste sitzen.');
   pruefeDraht(add);
-  it.filter(i => (i.k === 'ls' || i.k === 'ls3') && !it.some(f => f.id === i.fi)).forEach(i => add('f', 'schrank', `${teilName(i)}: hängt an keinem FI-Schutzschalter.`, i.id));
+  it.filter(i => istLs(i) && !it.some(f => f.id === i.fi)).forEach(i => add('f', 'schrank', `${teilName(i)}: hängt an keinem FI-Schutzschalter.`, i.id));
   it.filter(i => i.k === 'fi' && it.filter(l => l.fi === i.id).length > 8).forEach(i => add('w', 'schrank', `${teilName(i)}: mehr als 8 Stromkreise an einem FI.`, i.id));
   it.filter(i => !passt(i, i.f, i.r, i.x)).forEach(i => add('f', 'schrank', `${teilName(i)}: sitzt an einem nicht erlaubten Platz.`, i.id));
   const ohneLs = P.points.filter(p => PUNKT[p.t].akt !== 'bin' && !(istLox() && p.t === 'heiz') && !it.some(i => i.id === p.ls)); if (ohneLs.length) add('w', 'schrank', `${mz(ohneLs.length, 'Verbraucher hat', 'Verbraucher haben')} noch keinen Stromkreis, zum Beispiel ${raum(ohneLs[0].room).name}, ${ohneLs[0].name}.`);
@@ -439,7 +439,7 @@ function pruefeDatei(o) {
     links: Object.fromEntries(Object.entries(links(d.links)).map(([k, v]) => [k, v.filter(i => G.has(i))])),
     prog: d.prog && typeof d.prog === 'object' ? { pa: T(d.prog.pa), par: par(d, d.prog.par), keys: keys(d, d.prog.keys), links: Object.fromEntries(Object.entries(links(d.prog.links)).map(([k, v]) => [k, v.map(a => T(a))])) } : null, ls: T(d.ls), x: Z(d.x), y: Z(d.y) }));
   const D = new Set(p.devices.map(d => d.id));
-  p.cab = { ...leererSchrank('DE'), bau: o.cab.bau === 'AT' ? 'AT' : 'DE', echt: !!o.cab.echt }; if (p.cab.bau === 'AT') { p.cab.nzr = Math.min(6, Math.max(1, Math.round(Z(o.cab.nzr, 4)))); p.cab.rows = p.cab.nzr + 5; } else p.cab.rows = Math.min(9, Math.max(7, Math.round(Z(o.cab.rows, 7)))); if (typeof o.cab.kasten === 'string' && o.cab.kasten.length < 60) p.cab.kasten = o.cab.kasten; if (Number.isFinite(o.cab.reserve)) p.cab.reserve = Math.min(50, Math.max(0, o.cab.reserve)); p.cab.fields = o.cab.fields.filter(f => ['Z', 'V', 'K'].includes(f?.t)).slice(0, 6).map(f => ({ t: f.t, ...(f.zp ? { zp: 1 } : {}), ...(f.apz ? { apz: true } : {}) })); if (!p.cab.fields.some(f => f.zp)) { const f = p.cab.fields.find(f => f.t === 'Z'); if (f) f.zp = 1; }
+  p.cab = { ...leererSchrank('DE'), bau: o.cab.bau === 'AT' ? 'AT' : 'DE', echt: !!o.cab.echt }; if (o.cab.ln) p.cab.ln = true; if (p.cab.bau === 'AT') { p.cab.nzr = Math.min(6, Math.max(1, Math.round(Z(o.cab.nzr, 4)))); p.cab.rows = p.cab.nzr + 5; } else p.cab.rows = Math.min(9, Math.max(7, Math.round(Z(o.cab.rows, 7)))); if (typeof o.cab.kasten === 'string' && o.cab.kasten.length < 60) p.cab.kasten = o.cab.kasten; if (Number.isFinite(o.cab.reserve)) p.cab.reserve = Math.min(50, Math.max(0, o.cab.reserve)); p.cab.fields = o.cab.fields.filter(f => ['Z', 'V', 'K'].includes(f?.t)).slice(0, 6).map(f => ({ t: f.t, ...(f.zp ? { zp: 1 } : {}), ...(f.apz ? { apz: true } : {}) })); if (!p.cab.fields.some(f => f.zp)) { const f = p.cab.fields.find(f => f.t === 'Z'); if (f) f.zp = 1; }
   p.cab.items = o.cab.items.filter(i => idOk(i.id) && Object.hasOwn(TEIL, i.k) && (i.k === 'knx' ? D.has(i.dev) : true) && p.cab.fields[i.f]).map(i => ({ id: i.id, k: i.k, ...(i.k === 'knx' ? { dev: i.dev } : {}), f: Z(i.f), r: Math.round(Z(i.r)), x: Z(i.x), label: T(i.label), amp: T(i.amp), fi: T(i.fi), ...(i.pv ? { pv: 1 } : {}), ...(i.pn && i.k !== 'knx' ? { pn: T(i.pn) } : {}), ...(i.her && i.k !== 'knx' ? { her: T(i.her).slice(0, 60) } : {}) }));
   p.cab.wires = (Array.isArray(o.cab.wires) ? o.cab.wires : []).filter(w => idOk(w?.id) && /^[sz]\d+:[\w+-]+$/.test(w.a) && /^[sz]\d+:[\w+-]+$/.test(w.b) && ADER[w.f]).map(w => ({ id: w.id, a: w.a, b: w.b, f: w.f, q: Z(w.q, 1.5) }));
   for (const [k, v] of Object.entries(ob(o.hg))) if (/^\d+$/.test(k)) p.hg[k] = T(v); for (const [k, v] of Object.entries(ob(o.mg))) if (/^\d+\/\d$/.test(k)) p.mg[k] = T(v);

@@ -69,7 +69,7 @@ function seiteHaus() {
 function hausInfo(F, R) {
   const p = punkt(U.sel), d = geraet(U.sel);
   if (p) {
-    const k = kanalVon(p.id), ga = P.gas.filter(g => g.ref.startsWith(p.id + ':')), ls = P.cab.items.filter(i => i.k === 'ls' || i.k === 'ls3');
+    const k = kanalVon(p.id), ga = P.gas.filter(g => g.ref.startsWith(p.id + ':')), ls = P.cab.items.filter(i => istLs(i));
     return `<button data-act="sel" data-id="${p.room}">Zurück zu ${esc(raum(p.room).name)}</button><h2 style="margin-top:12px">${esc(p.name)}</h2><div class="stapel">
       <label>Name<input id="pn" data-in="feld" data-art="points" data-f="name" value="${esc(p.name)}"></label>
       ${PUNKT[p.t].w ? `<label>Leistung in Watt<input id="pw" type="number" min="0" data-in="feld" data-art="points" data-f="w" value="${p.w}"></label>` : ''}
