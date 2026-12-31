@@ -58,6 +58,7 @@ function ersetze(p, text) { const v = JSON.stringify(P); P = p; U.sel = ''; U.fl
 
 // ---------- Aktionen ----------
 const AKT = {
+  drei: () => h3Auf(),
   undo: () => schritt_(zurueck, vor), redo: () => schritt_(vor, zurueck),
   speichern: () => speichere(dname() + '.knxplan.json', JSON.stringify(P, null, 1), 'application/json'),
   oeffnen: () => { dateiArt = 'projekt'; el('fdatei').click(); }, impXml: () => { dateiArt = 'xml'; el('fdatei').click(); },
@@ -164,16 +165,16 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('pointerdown', e => {
   if (U.tab === 'programm') { if (e.button > 0) return; progZiehen(e); }
-  if (U.tab === 'haus') planZiehen(e); if (U.tab === 'schrank') schrankZiehen(e); if (!(U.tab === 'simulation' || U.tab === 'programm' && U.live) || e.button > 0) return;
+  if (U.tab === 'haus') planZiehen(e); if (U.tab === 'schrank') schrankZiehen(e); if (!(U.tab === 'simulation' || U.tab === 'programm' && U.live || H3.auf) || e.button > 0) return;
   const t = e.target.closest('[data-taste]');
   if (t) { const [d, i] = t.dataset.taste.split(':'), g = geraet(d); let lang = false; const u = setTimeout(() => { lang = true; taste(g, i, true); anzeigen(); }, 400); ziehe(e, () => { }, ab => { clearTimeout(u); if (lang) taste(g, i, true, true); else if (!ab) taste(g, i); anzeigen(); }); return; }
-  if (U.tab !== 'simulation') return;
+  if (U.tab !== 'simulation' || H3.auf) return;
   if (e.target.closest('#simpop')) return;
   const s = e.target.closest('[data-teil]'); if (s) { const i = teil(s.dataset.teil); if (i?.dev) popAuf(i.dev); else { popZu(); schalteTeil(s.dataset.teil); } return; }
   if (e.pointerType === 'touch') return;             // Finger: erst beim Loslassen, damit Scrollen geht
   simTipp(e.target);
 });
-document.addEventListener('pointerup', e => { if (U.tab === 'simulation' && e.pointerType === 'touch' && !(e.target.isConnected && e.target.closest('#simpop'))) simTipp(document.elementFromPoint(e.clientX, e.clientY) || document.body); });
+document.addEventListener('pointerup', e => { if (!H3.auf && U.tab === 'simulation' && e.pointerType === 'touch' && !(e.target.isConnected && e.target.closest('#simpop'))) simTipp(document.elementFromPoint(e.clientX, e.clientY) || document.body); });
 const anzeigen = () => { if (U.tab === 'simulation') simAnzeige(); else if (U.tab === 'programm' && U.live) progLiveBild(); };
 function simTipp(z) {
   if (z.closest('#simpop')) return; const b = z.closest('#stock [data-obj]'); if (b) return popAuf(b.dataset.obj);
@@ -189,6 +190,7 @@ document.addEventListener('input', e => {
   if (d.regler) { S[d.regler] = +e.target.value; simAnzeige(); } if (d.soll) { setzeSoll(d.soll, +e.target.value); simAnzeige(); }
 });
 document.addEventListener('keydown', e => {
+  if (H3.auf) return h3Taste(e);
   const feld = e.target.closest('input,select,textarea');
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !feld) { e.preventDefault(); AKT[e.shiftKey ? 'redo' : 'undo'](); return; }
   const kl = e.target.closest?.('[data-kl]')?.dataset.kl; if (kl && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (U.kl && U.kl !== kl) verbindeKlemmen(U.kl, kl); else { U.kl = kl; zeichne(); } return; }
@@ -215,5 +217,5 @@ if (!P.ord) { const alt = JSON.stringify(P); if (P.name === 'Beispielhaus') { P.
 simNeu(); U.floor = P.floors[0].id; if (!geaendert) U.sel = P.rooms[0]?.id || ''; S.person = P.rooms[0]?.id || '';
 ausHash(); wolkeStart();
 let letzte = performance.now(), bildT = 0;
-function lauf(t) { const s = (t - letzte) / 1000; letzte = t; if (U.tab === 'simulation' || U.live && U.tab === 'programm') { simLauf(s); if (t - bildT > 160) { bildT = t; anzeigen(); } } requestAnimationFrame(lauf); }
+function lauf(t) { const s = (t - letzte) / 1000; letzte = t; if (U.tab === 'simulation' || U.live && U.tab === 'programm' || H3.auf) { simLauf(s); if (t - bildT > 160) { bildT = t; anzeigen(); } } requestAnimationFrame(lauf); }
 requestAnimationFrame(lauf);

@@ -82,6 +82,7 @@ function simWerte() {
 }
 let simNr = -1;
 function simAnzeige() {
+  if (U.tab !== 'simulation') return;
   const $ = s => document.querySelector(s), live = (k, t) => document.querySelectorAll(`[data-live="${k}"]`).forEach(e => { if (e.textContent !== t) e.textContent = t; });
   $('#stock').innerHTML = stockHtml(); live('monat', MONAT[S.monat - 1]); if ($('#simpv')) $('#simpv').innerHTML = pvLive(); live('uhr', uhr(S.zeit)); live('zeit', uhr(S.zeit)); live('taus', S.taus + ' °C'); live('wind', S.wind + ' m/s'); live('wolken', Math.round(S.wolken * 100) + ' %'); live('zaehler', S.kwh.toFixed(2).replace('.', ',') + ' kWh');
   const rz = $('#reg-zeit'); if (rz && document.activeElement !== rz) rz.value = S.zeit;

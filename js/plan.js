@@ -43,7 +43,7 @@ function seiteHaus() {
   return `<div class="spalten"><section>
     <div class="leiste">${P.floors.map(f => `<button data-act="floor" data-id="${f.id}" aria-pressed="${f.id === U.floor}">${esc(f.name)}</button>`).join('')}<button data-act="floorNeu">+ Geschoss</button>
     <select id="raumneu" data-in="raumNeu" aria-label="Raum hinzufügen" style="width:auto"><option value="">+ Raum …</option>${Object.keys(RAUMTYP).map(t => `<option>${t}</option>`).join('')}<option>Leerer Raum</option></select>
-    <button class="haupt" data-act="autoplan" title="Aktoren ergänzen, Kanäle zuordnen und Taster belegen">Automatisch planen</button></div>
+    <button class="haupt" data-act="autoplan" title="Aktoren ergänzen, Kanäle zuordnen und Taster belegen">Automatisch planen</button><button class="haupt" data-act="drei">In 3D ansehen</button></div>
     <div id="planbox">${planSvg(U.floor)}</div>
     <p class="leise" style="margin-top:8px">Räume und Symbole mit der Maus oder dem Finger ziehen. Am grünen Griff lässt sich der gewählte Raum vergrößern.</p>
   </section><aside class="feld seite">${hausInfo(F, R)}</aside></div>`;

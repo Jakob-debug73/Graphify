@@ -446,7 +446,7 @@ function pruefeDatei(o) {
   p.extra = (Array.isArray(o.extra) ? o.extra : []).filter(x => x && x.id).map(x => ({ id: T(x.id), name: T(x.name), her: T(x.her), eur: x.eur == null || !Number.isFinite(+x.eur) ? null : +x.eur, n: Math.max(1, Math.round(Z(x.n, 1))) }));
   p.eigen = (Array.isArray(o.eigen) ? o.eigen : []).filter(e => e && /^e\d+$/.test(e.id) && Object.hasOwn(NART, e.typ)).map(eigenSauber);
   p.n = 1 + Math.max(0, ...p.eigen.map(e => +e.id.slice(1)), ...['floors', 'rooms', 'points', 'devices', 'gas'].flatMap(k => p[k].map(x => +x.id.slice(1))), ...p.cab.items.map(i => +i.id.slice(1)), ...p.cab.wires.map(i => +i.id.slice(1)));
-  pruefeZusatz(o, p); return p;
+  pruefeZusatz(o, p); const b3d = mPruefe(o.bau3d); if (b3d) p.bau3d = b3d; return p;
 }
 
 // ---------- Beispielhaus ----------

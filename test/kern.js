@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');const D=require('path').join(__dirname,'../js/');
-const src=['katalog','mdt','produkte','loxprodukte','normdaten','normal','modell','lox','pv','regbild','loxbild','kabel','bauteil','auswahl','sim'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n');
+const src=['katalog','mdt','produkte','loxprodukte','normdaten','normal','montage','modell','lox','pv','regbild','loxbild','kabel','bauteil','auswahl','sim'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n');
 const ctx={console,setTimeout,document:{addEventListener(){}},addEventListener(){},U:{},el:()=>null};vm.createContext(ctx);
 vm.runInContext(src+';this.X={beispiel,pruefe,simNeu,schritt,simLauf,taste,fenster,exportXml,material,guenstigste,pruefeDatei,schrankPlatz,autoPlan,autoSchrank,ladeStatus,lade,simAbgleich,setzeTaste,loeschePunkt,loescheRaum,sendeHand,kanalVon,exportGeraete,get P(){return P},get S(){return S},set P(v){P=v},prod,busEin}',ctx);
 const X=ctx.X;X.beispiel();const P=X.P;
@@ -48,3 +48,7 @@ console.log('Felder',P.cab.fields.length,P.cab.items.map(i=>i.k+i.f+'/'+i.r+'/'+
 X.beispiel();{const V=c=>vm.runInContext(c,ctx);V('var U={}');X.P=X.P;const P=()=>V('P');for(const t of V('WAHLGRUPPE')){const l=V(`angebote('${t}')`);assert(l.length,t);assert(l.filter(x=>x.an).length<=1,t+' an');for(const x of l){V(`waehle('${t}',${JSON.stringify(x.s)},${JSON.stringify(x.f||'')})`);const f=X.pruefe().filter(m=>m.s==='f');assert(!f.length,t+' '+x.s+' '+JSON.stringify(f));assert(V(`angebote('${t}')`).find(y=>y.s===x.s).an||x.passt===false||!P().points.some(p=>V('PUNKT')[p.t].akt===t),'nicht an '+t+x.s);assert(V('offeneSchiene()').length===0,'offen '+t+x.s)}}
 const j=JSON.stringify(P());assert.equal(JSON.stringify(X.pruefeDatei(JSON.parse(j)).serie),JSON.stringify(P().serie));const m=X.material();console.log(m.sum,m.sumI,m.offenI,m.inst.map(x=>x.name+' '+x.menge).join(' | '));
 console.log('AUSWAHL OK')}
+// Selbst installieren (3D)
+X.beispiel();{const V=c=>vm.runInContext(c,ctx);V('var merke=()=>{};mRohbau()');for(const id of V('mAlle().map(o=>o.id)')){assert(V(`mFehler(mObj('${id}'))`).length,id+' leer muss Fehler geben');V(`{const o=mObj('${id}');for(const [k,v] of Object.entries(mSoll(o)))o.klemmdose?mStecke(o,k,String(v)):mStecke(o,v,k)}`);assert.equal(V(`mFehler(mObj('${id}'))`).length,0,id)}
+const dose=V("P.points.find(p=>p.t==='dose')").id;V(`mStecke(mObj('${dose}'),'gg','L')`);assert(/Schutzleiter/.test(V(`mFehler(mObj('${dose}')).join()`)));
+const q=JSON.stringify(V('P.bau3d'));assert.equal(JSON.stringify(X.pruefeDatei(JSON.parse(JSON.stringify(V('P')))).bau3d),q);assert.equal(V("mFertig(mObj(P.rooms[0].id),1)"),18);assert.equal(JSON.stringify(V("mPruefe({p:'x',f:['<b>'],o:{r1:{w:{'0:br':9,L:'<i>'}},'<x>':{}}})")),'{"p":0,"f":[],"o":{"r1":{"w":{}}}}');console.log('MONTAGE OK')}
